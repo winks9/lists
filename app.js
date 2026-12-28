@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.12.2';
+const VERSION = '0.12.3';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -465,6 +465,7 @@ function cheer() {
 // The plus swaps itself for the text field. Focusing in the same tap is what opens the iOS keyboard.
 function openAdd() {
   $('view').classList.add('adding');
+  $('title').tabIndex = -1; // so the arrows above the iOS keyboard don't jump to the list's name
   showChips();
   makeRoom();
   $('add').focus({ preventScroll: true });
@@ -503,6 +504,7 @@ $('chips').onclick = e => {
 $('add').oninput = showChips;
 
 function closeAdd() {
+  $('title').tabIndex = 0;
   $('view').classList.remove('adding');
   $('add').value = '';
 }
@@ -1018,6 +1020,9 @@ addEventListener('storage', e => { if (e.key === KEY && e.newValue && !DEMO) {
   if (!atHome && !state.lists.some(l => l.id === state.current)) goHome();
   else render();
 } });
+
+// iPhones put their own tick above the keyboard, which no web app can hide, so ours steps aside there.
+document.documentElement.classList.toggle('ios-bar', /iPhone|iPod/.test(navigator.userAgent) && !DEMO);
 
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 $('hint').hidden = !(iPhone && !navigator.standalone) || DEMO;
