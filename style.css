@@ -68,11 +68,21 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 .slot.to-delete::after { width: calc(var(--w) + 24px); }
 #newBtn { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 28px 0 22px; border-radius: 28px; background: #fff; color: #0b0d0c; font-weight: 700; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
 #home button svg { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; }
-#first { min-height: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-#firstBtn { width: 112px; height: 112px; border-radius: 50%; background: linear-gradient(140deg, #178f5e, #0d5437); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18), 0 16px 50px rgb(38 150 100 / .5); display: grid; place-items: center; }
-#firstBtn svg { width: 48px; height: 48px; }
-#first p { font-size: 22px; font-weight: 700; margin-top: 20px; }
-#restore { height: 48px; padding: 0 16px; font-size: 16px; color: #b4beb9; }
+/* No lists yet */
+#home:has(#first:not([hidden])) { display: flex; flex-direction: column; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+#first { flex: 1; display: flex; flex-direction: column; align-items: center; }
+#welcome { margin: auto; padding: 12px 0 28px; display: flex; flex-direction: column; align-items: center; }
+#hello { width: 132px; height: 136px; overflow: visible; transform-origin: 50% 100%; filter: drop-shadow(0 18px 34px rgb(38 150 100 / .45)); }
+#hello g, #hello path { transform-box: fill-box; }
+#hello .body, #hello .handle { animation-duration: 4.4s; }
+#hello .look { animation-duration: 6s; }
+#firstBtn { display: flex; align-items: center; gap: 8px; height: 60px; margin-top: 30px; padding: 0 32px 0 26px; border-radius: 30px; background: #fff; color: #0b0d0c; font-size: 18px; font-weight: 700; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
+#firstBtn svg { width: 24px; height: 24px; }
+#starters { display: flex; gap: 8px; margin-top: 22px; }
+#starters button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 15px; border-radius: 22px; font-size: 15px; font-weight: 600; background: linear-gradient(160deg, rgb(255 255 255 / .15), rgb(255 255 255 / .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14), inset 0 1px 0 rgb(255 255 255 / .22); }
+#starters button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+#starters button:active { background: rgb(255 255 255 / .28); }
+#restore { flex: none; height: 44px; padding: 0 16px; font-size: 14px; color: rgb(255 255 255 / .6); }
 /* On the Home Screen, iOS reports a page height that leaves out the status bar, and cuts off anything past the page.
    So the page itself must be full-screen tall. #app is pinned, and fit() undoes any scrolling this allows. */
 @media (display-mode: standalone) { html, body, #app { height: 100vh; } }
@@ -245,7 +255,7 @@ footer { touch-action: none; position: absolute; z-index: 5; inset: auto 0 0; ba
 #peek { overflow: visible; }
 #peek g, #peek path { transform-box: fill-box; }
 .body { transform-origin: 50% 100%; animation: sway 2.8s ease-in-out infinite; }
-.handle { transform-origin: 50% 100%; animation: wobble 2.8s .12s ease-in-out infinite; }
+.handle { transform-box: fill-box; transform-origin: 50% 100%; animation: wobble 2.8s .12s ease-in-out infinite; }
 .look { animation: glance 4.2s .7s ease-in-out infinite; }
 .eyes { transform-origin: center; animation: blink 3.1s 1s infinite; }
 .brows { animation: fret 2.1s ease-in-out infinite; }

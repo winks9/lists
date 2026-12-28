@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -218,6 +218,19 @@ function createList(from) {
   $('title').focus({ preventScroll: true });
   $('title').select();
 }
+// One tap makes a named list, opened with the text field ready.
+$('starters').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b || !atHome) return;
+  const l = newList(b.textContent, [...$('starters').children].indexOf(b));
+  state.lists.push(l);
+  openList(l.id, b);
+  openAdd();
+};
+[...$('starters').children].forEach((b, i) => b.style.setProperty('--dot', `color-mix(in srgb, ${COLORS[i][1]} 60%, #fff)`));
+$('welcome').addEventListener('pointerdown', e => {
+  if (e.target.closest('button') && !calm.matches) $('hello').animate({ transform: ['none', 'scale(1.08, .9)', 'translateY(-26px) scale(.95, 1.06)', 'scale(1.05, .95)', 'none'] }, { duration: 480, easing: 'ease-out' });
+});
 $('homeBtn').onclick = () => goHome();
 $('cards').onclick = e => {
   const b = e.target.closest('button');

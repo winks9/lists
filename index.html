@@ -31,9 +31,19 @@
     <p id="hint" hidden>To install, tap Share, then <b>Add to Home Screen</b>. Start your lists there, because lists made in Safari don't carry over.</p>
     <div id="cards"></div>
     <div id="first" hidden>
-      <button id="firstBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-      <p><label for="firstBtn">Create your first list</label></p>
-      <button id="restore">Import a backup</button>
+      <div id="welcome">
+        <svg id="hello" viewBox="60 60 392 404" aria-hidden="true">
+          <defs><linearGradient id="bag3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fe0a0"/><stop offset="1" stop-color="#f4cf4a"/></linearGradient></defs>
+          <g class="body">
+            <path class="handle" d="M178 214v-44a78 78 0 0 1 156 0v44" fill="none" stroke="#e9b93f" stroke-width="26" stroke-linecap="round"/>
+            <path d="M128 196h256a26 26 0 0 1 26 23l19 176a44 44 0 0 1-44 49H127a44 44 0 0 1-44-49l19-176a26 26 0 0 1 26-23z" fill="url(#bag3)"/>
+            <g class="look" fill="none" stroke="#10231a" stroke-linecap="round" stroke-linejoin="round"><path class="eyes" d="M184 272v18M328 272v18" stroke-width="32"/><path d="M212 344l32 32 60-62" stroke-width="28"/></g>
+          </g>
+        </svg>
+        <button id="firstBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
+        <div id="starters" role="group" aria-label="Start with"><button>Groceries</button><button>Packing</button><button>To-do</button></div>
+      </div>
+      <button id="restore">Restore from a backup</button>
     </div>
     <button id="newBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
   </div>
