@@ -19,7 +19,7 @@
 <aside id="about">
   <img src="mascot.svg" alt="" width="84" height="87">
   <h2>Grocery lists without all the tapping</h2>
-  <p>Swipe left when it's in the cart, and right to delete it. Drag to reorder. It works offline, needs no account, and your lists stay on your phone.</p>
+  <p>Swipe right when it's in the cart, and left to delete it. Drag to reorder. It works offline, needs no account, and your lists stay on your phone.</p>
   <div class="get">
     <img src="qr.svg" alt="QR code that opens Tote" width="116" height="116">
     <p><b>Get it on your iPhone</b><br>Scan this, then tap Share and Add to Home Screen.</p>
@@ -57,7 +57,7 @@
 
   <main id="scroll"><div id="content">
     <ul id="active" aria-label="Items"></ul>
-    <p id="learn" hidden>Swipe left for done, right to delete.</p>
+    <p id="learn" hidden>Swipe right for done, left to delete.</p>
     <button id="clearDone" hidden>Clear done</button>
     <div id="empty" hidden>
       <img src="mascot.svg" alt="" width="92" height="95">
@@ -84,6 +84,14 @@
     <button data-act="export">Export backup</button>
     <button data-act="import">Import backup</button>
     <button data-act="delete" class="danger">Delete this list</button>
+  </div>
+  <div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" aria-describedby="askNote" hidden>
+    <div>
+      <h2 id="askTitle"></h2>
+      <p id="askNote"></p>
+      <button id="askYes">Delete list</button>
+      <button id="askNo">Cancel</button>
+    </div>
   </div>
   <input id="file" type="file" accept=".json,application/json" hidden>
 </div>

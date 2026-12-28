@@ -59,6 +59,12 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 #cards path { stroke-linejoin: round; opacity: .55; }
 #cards .full circle { fill: #fff; }
 #cards .full path { stroke: var(--card); opacity: 1; stroke-width: 3; }
+#cards button { position: relative; z-index: 2; width: 100%; touch-action: pan-y; }
+.slot { position: relative; border-radius: 20px; }
+.slot.to-delete { overflow: hidden; }
+.slot.to-delete button { transition: none; }
+.slot.to-delete button.settle { transition: transform .18s ease-out; }
+.slot.to-delete::after { width: calc(var(--w) + 24px); }
 #newBtn { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 28px 0 22px; border-radius: 28px; background: #fff; color: #0b0d0c; font-weight: 700; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
 #home button svg { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; }
 #first { min-height: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -71,7 +77,8 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 /* Header: the list's color */
 header { flex: none; touch-action: pan-y; color: #fff; padding-top: env(safe-area-inset-top); }
 header :focus-visible { outline-color: #fff; }
-.bar { display: flex; align-items: center; padding: 10px 8px 0 4px; }
+.bar { display: flex; align-items: center; padding: 24px 8px 0 4px; }
+.kb .bar { padding-top: 10px; }
 .bar h1 { flex: 1; min-width: 0; }
 #homeBtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 #homeBtn svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -104,16 +111,16 @@ li:last-child .row::after { opacity: 0; }
 
 /* What a swipe uncovers: a faint icon that fills with color once letting go will trigger it */
 .to-done::after, .to-delete::after { content: ""; position: absolute; top: 0; bottom: 0; width: var(--w); background: rgb(255 255 255 / .1); transition: background-color .12s; }
-li:has(> .settle)::after { transition: width .18s ease-out, background-color .12s; }
-.to-done::after { right: 0; }
-.to-delete::after { left: 0; }
+:has(> .settle)::after { transition: width .18s ease-out, background-color .12s; }
+.to-done::after { left: 0; }
+.to-delete::after { right: 0; }
 .to-done::before, .to-delete::before {
   content: ""; position: absolute; z-index: 1; top: 50%; width: 26px; height: 26px; margin-top: -13px; background: #fff; opacity: .6;
   -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; transition: scale .18s cubic-bezier(.3, 1.6, .5, 1), opacity .12s;
 }
-.to-done::before { right: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.to-done::before { left: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 .is-done.to-done::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6L4.500 10.500L9 15M5 10.500h9a4.500 4.500 0 0 1 0 9h-3'/%3E%3C/svg%3E"); }
-.to-delete::before { left: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.500 5.500h10.200L21 12l-6.300 6.500H4.500a1.500 1.500 0 0 1-1.500-1.500V7a1.500 1.500 0 0 1 1.500-1.500zM7.800 9.300l5.400 5.400M13.200 9.300l-5.400 5.400'/%3E%3C/svg%3E"); }
+.to-delete::before { right: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.500 5.500H9.300L3 12l6.300 6.500h10.200a1.500 1.500 0 0 0 1.500-1.500V7a1.500 1.500 0 0 0-1.500-1.500zM10.800 9.300l5.400 5.400M16.200 9.300l-5.400 5.400'/%3E%3C/svg%3E"); }
 .armed::before { opacity: 1; scale: 1.15; }
 .to-done.armed::after { background: var(--go); }
 .is-done.to-done.armed::after { background: var(--back); }
@@ -161,9 +168,18 @@ footer { position: absolute; z-index: 5; inset: auto 0 0; background: color-mix(
 #toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #toast button { flex: none; height: 48px; padding: 0 16px; font-weight: 700; }
 
+/* Are you sure? */
+#ask { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; padding: 14px 14px calc(env(safe-area-inset-bottom) + 14px); background: rgb(0 0 0 / .55); }
+#ask > div { width: 100%; padding: 24px 20px 12px; border-radius: 28px; text-align: center; background: linear-gradient(160deg, #343a37, #1d211f 60%); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 20px 60px rgb(0 0 0 / .6); }
+#ask h2 { font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+#ask p { text-wrap: balance; margin: 6px 0 20px; font-size: 17px; color: var(--muted); }
+#ask button { display: block; width: 100%; height: 52px; border-radius: 26px; font-weight: 700; }
+#askYes { background: linear-gradient(140deg, #e04b3c, #b32d21); box-shadow: inset 0 1px 0 var(--shine); }
+#askNo { margin-top: 4px; font-weight: 600; }
+
 /* Menu */
 #backdrop { position: absolute; inset: 0; z-index: 10; }
-#menu { position: absolute; z-index: 11; right: 12px; top: calc(env(safe-area-inset-top) + 56px); width: 272px; background: color-mix(in srgb, var(--solid) 94%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 16px 50px rgb(0 0 0 / .5); overflow: hidden; }
+#menu { position: absolute; z-index: 11; right: 12px; top: calc(env(safe-area-inset-top) + 70px); width: 272px; background: color-mix(in srgb, var(--solid) 94%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 16px 50px rgb(0 0 0 / .5); overflow: hidden; }
 #menu > button { display: block; width: 100%; min-height: 50px; padding: 0 18px; text-align: left; border-top: 1px solid var(--line); }
 #menu > button:disabled { opacity: .4; }
 #menu .danger { color: #ffb0a5; font-weight: 600; }

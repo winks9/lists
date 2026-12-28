@@ -97,7 +97,7 @@ function render() {
   $('empty').hidden = total > 0 && !all;
   $('empty').classList.toggle('all', all);
   $('empty').lastElementChild.textContent = all ? "That's everything" : 'Add your first item below';
-  $('learn').hidden = !total || (state.learned.done && state.learned.delete);
+  $('learn').hidden = !total || (state.learned.right && state.learned.left);
   $('count').textContent = total ? `${done} of ${total} done` : 'Nothing on this list yet';
   $('track').firstElementChild.style.width = (total ? done / total * 100 : 0) + '%';
   const pop = popId && document.querySelector(`li[data-id="${CSS.escape(popId)}"]`);
@@ -119,7 +119,10 @@ function renderHome() {
     note.textContent = total ? `${done}/${total}` : 'Empty';
     b.append(name, note);
     if (total) b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle class="arc" cx="14" cy="14" r="12" pathLength="100" stroke-dasharray="${done / total * 100} 100"/><path d="M9 14.5l3.4 3.4L19 11"/></svg>`);
-    return b;
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.append(b);
+    return slot;
   }));
   $('first').hidden = !!state.lists.length;
   $('newBtn').hidden = !state.lists.length;
@@ -170,7 +173,56 @@ function createList(from) {
   $('title').select();
 }
 $('homeBtn').onclick = () => goHome();
-$('cards').onclick = e => { const b = e.target.closest('button'); if (b) openList(b.dataset.id, b); };
+$('cards').onclick = e => {
+  const b = e.target.closest('button');
+  if (swiped) swiped = false;
+  else if (b) openList(b.dataset.id, b);
+};
+$('cards').addEventListener('pointerdown', e => {
+  swiped = false;
+  const slot = e.target.closest('.slot');
+  if (!slot || !e.isPrimary || e.button) return;
+  const l = state.lists.find(x => x.id === slot.firstElementChild.dataset.id);
+  startSwipe(e, slot, { left: { run: () => askDelete(l) } });
+});
+
+/* ---------- deleting a list ---------- */
+let askFor = null;
+function askDelete(l) {
+  if (document.activeElement) document.activeElement.blur();
+  askFor = l;
+  const n = l.items.length;
+  $('askTitle').textContent = `Delete ${l.name}?`;
+  $('askNote').textContent = n ? `Are you sure? This also deletes the ${n === 1 ? 'item' : n + ' items'} in it.` : 'Are you sure? This list is empty.';
+  $('home').inert = $('view').inert = true;
+  $('ask').hidden = false;
+  move($('ask'), { opacity: [0, 1] }, 180);
+  move($('ask').firstElementChild, { transform: ['translateY(60px)', 'none'] }, 260);
+  $('askNo').focus({ preventScroll: true });
+}
+function closeAsk() {
+  $('ask').hidden = true;
+  $('view').inert = false;
+  $('home').inert = !atHome;
+  askFor = null;
+}
+function deleteList(l) {
+  const at = state.lists.indexOf(l);
+  if (at < 0) return;
+  const card = $('cards').querySelector(`[data-id="${CSS.escape(l.id)}"]`);
+  const finish = () => {
+    state.lists.splice(state.lists.indexOf(l), 1);
+    if (atHome) commit(); else goHome();
+    toast(`Deleted ${l.name}`, () => { state.lists.splice(at, 0, l); });
+  };
+  if (!atHome || !card) return finish();
+  const slot = card.parentNode;
+  move(slot, { opacity: [1, 0], transform: ['none', 'translateX(-60%)'] }, 200).onfinish = finish;
+}
+$('askYes').onclick = () => { const l = askFor; closeAsk(); if (l) deleteList(l); };
+$('askNo').onclick = closeAsk;
+$('ask').onclick = e => { if (e.target === $('ask')) closeAsk(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ask').hidden) closeAsk(); });
 $('newBtn').onclick = $('firstBtn').onclick = e => createList(e.currentTarget);
 $('restore').onclick = () => $('file').click();
 
@@ -265,7 +317,7 @@ function edit(el, id) {
   };
 }
 
-/* ---------- taps, swipe left to complete, swipe right to delete, drag to reorder ---------- */
+/* ---------- taps, swipe right to complete, swipe left to delete, drag to reorder ---------- */
 let swiped = false;
 $('scroll').addEventListener('click', e => {
   if (swiped) { swiped = false; return; }
@@ -333,7 +385,7 @@ $('scroll').addEventListener('pointerdown', e => {
   if (!li) return;
   const grip = e.target.closest('.grip');
   if (grip) fromGrip(e, li, grip);
-  else if (!li.querySelector('[contenteditable]')) startSwipe(e, li);
+  else if (!li.querySelector('[contenteditable]')) startSwipe(e, li, itemSwipes(li));
 });
 
 // On the handle, moving sideways swipes the item and moving up or down drags it.
@@ -345,20 +397,31 @@ function fromGrip(e, li, grip) {
     const moving = ev.type === 'pointermove';
     if (moving && y < 5 && x < 9) return;
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(t, pick);
-    if (moving) return x > y ? startSwipe(e, li) : startDrag(e, li, grip);
+    if (moving) return x > y ? startSwipe(e, li, itemSwipes(li)) : startDrag(e, li, grip);
     touching = false;
     if (stale) render();
   };
   for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, pick);
 }
 
-function startSwipe(e, li) {
-  const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY, id = li.dataset.id, l = list();
+function itemSwipes(li) {
+  const id = li.dataset.id, l = list();
+  return {
+    right: { run() { state.learned.right = true; toggle(id, l); } },
+    left: { away: true, run() { state.learned.left = true; removeItem(id, l); } },
+  };
+}
+
+// acts.left and acts.right say what each direction does; "away" ones slide off and fold up.
+function startSwipe(e, li, acts) {
+  const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY;
   touching = true;
   let on = false, dx = 0, lastX = x0, lastT = e.timeStamp, speed = 0;
   const move = ev => {
     if (ev.pointerId !== e.pointerId) return;
     dx = ev.clientX - x0;
+    if (!acts.right) dx = Math.min(0, dx);
+    if (!acts.left) dx = Math.max(0, dx);
     if (!on) {
       if (Math.abs(ev.clientY - y0) > 10) return end();
       if (Math.abs(dx) < 10) return;
@@ -368,8 +431,8 @@ function startSwipe(e, li) {
     }
     const dt = ev.timeStamp - lastT;
     if (dt > 0) { speed = (ev.clientX - lastX) / dt; lastX = ev.clientX; lastT = ev.timeStamp; }
-    li.classList.toggle('to-done', dx < 0);
-    li.classList.toggle('to-delete', dx > 0);
+    li.classList.toggle('to-done', dx > 0);
+    li.classList.toggle('to-delete', dx < 0);
     li.style.setProperty('--w', Math.abs(dx) + 'px');
     li.classList.toggle('armed', Math.abs(dx) > row.offsetWidth * 0.35);
     row.style.transform = `translateX(${dx}px)`;
@@ -385,25 +448,22 @@ function startSwipe(e, li) {
     const go = ev.type === 'pointerup' && (Math.abs(dx) > row.offsetWidth * 0.35 || (Math.abs(dx) > 40 && speed * Math.sign(dx) > 0.5));
     row.classList.add('settle');
     li.classList.toggle('armed', go);
-    const away = go && dx > 0; // deleting slides off; completing springs back with its tick
+    const act = dx < 0 ? acts.left : acts.right, away = go && act.away;
     li.style.setProperty('--w', away ? '100%' : '0px');
-    row.style.transform = away ? 'translateX(100%)' : 'translateX(0)';
+    row.style.transform = away ? 'translateX(-100%)' : 'translateX(0)';
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
       if (!away) {
         li.classList.remove('to-done', 'to-delete');
         row.classList.remove('settle');
         row.style.transform = '';
-        if (go) { state.learned.done = true; toggle(id, l); }
+        if (go) act.run();
         else if (stale) render();
         return;
       }
       li.style.overflow = 'hidden';
       li.animate({ height: [li.offsetHeight + 'px', '0px'] }, { duration: quick ? 0 : 140, easing: 'ease-out', fill: 'forwards' });
-      setTimeout(() => {
-        state.learned.delete = true;
-        removeItem(id, l);
-      }, quick ? 0 : 140);
+      setTimeout(act.run, quick ? 0 : 140);
     }, quick ? 0 : 180);
   };
   addEventListener('pointermove', move);
@@ -531,14 +591,7 @@ const actions = {
     commit();
     toast(`Unchecked ${was.length}`, () => was.forEach(([i, t]) => { i.doneAt = t; }));
   },
-  delete() {
-    const l = list(), at = state.lists.indexOf(l);
-    state.lists.splice(at, 1);
-    goHome();
-    toast(`Deleted ${l.name}`, () => {
-      state.lists.splice(at, 0, l);
-    });
-  },
+  delete() { askDelete(list()); },
   async export() {
     const day = new Date().toLocaleDateString('en-CA');
     const file = new File([JSON.stringify(state, null, 2)], `tote-${day}.json`, { type: 'application/json' });
