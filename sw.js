@@ -1,5 +1,5 @@
 // Opens instantly from the saved copy, then refreshes it for next time.
-const CACHE = 'lists-app-v21';
+const CACHE = 'lists-app-v22';
 const FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'mascot.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -14,6 +14,9 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
+  // The homepage is a separate page and always comes from the network.
+  const path = new URL(e.request.url).pathname, root = new URL(self.registration.scope).pathname;
+  if (e.request.mode === 'navigate' && path !== root && path !== root + 'index.html') return;
   const key = e.request.mode === 'navigate' ? './' : e.request;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

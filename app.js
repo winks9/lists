@@ -1,6 +1,7 @@
 'use strict';
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const KEY = 'lists-app-v1';
+const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const CHECK = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
@@ -47,7 +48,16 @@ function forget(text) {
   if (at >= 0 && --state.history[at].n < 1) state.history.splice(at, 1);
 }
 
+function sample() {
+  const make = (name, color, all, done) => ({ ...newList(name, color), items: all.map((text, i) => ({ id: uid(), text, doneAt: i < done ? 1 : 0 })) });
+  return {
+    lists: [make('Groceries', 0, ['Eggs', 'Sourdough', 'Olive oil', 'Bananas'], 2), make('Weekend trip', 1, ['Passport', 'Charger', 'Sunscreen', 'Socks', 'Book'], 3), make('Party', 2, ['Candles', 'Ice', 'Balloons'], 0)],
+    current: null, learned: { left: true, right: true }, history: ['Milk', 'Mild salsa', 'Oat milk'].map((text, i) => ({ text, n: 3 - i, t: 0 })),
+  };
+}
+
 function load() {
+  if (DEMO) return sample();
   let raw = null;
   try {
     raw = localStorage.getItem(KEY);
@@ -63,6 +73,7 @@ let state = load();
 const list = () => state.lists.find(l => l.id === state.current) || state.lists[0];
 
 function save() {
+  if (DEMO) return;
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { toast("Couldn't save. Your phone may be out of storage."); }
 }
@@ -115,6 +126,7 @@ function render() {
   const total = l.items.length, done = l.items.filter(i => i.doneAt).length, all = total > 0 && done === total;
   $('active').replaceChildren(...l.items.map(rowFor));
   $('clearDone').hidden = !done;
+  $('clearDone').lastElementChild.textContent = `Clear ${done} done`;
   $('empty').hidden = !all;
   $('view').classList.toggle('is-empty', !total);
   $('learn').hidden = !total || (state.learned.right && state.learned.left);
@@ -153,6 +165,7 @@ function renderHome() {
     note.textContent = total ? `${done}/${total}` : 'Empty';
     b.append(name, note);
     if (total) b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle class="arc" cx="14" cy="14" r="12" pathLength="100" stroke-dasharray="${done / total * 100} 100"/><path d="M9 14.5l3.4 3.4L19 11"/></svg>`);
+    if (state.lists.length > 1) b.insertAdjacentHTML('beforeend', `<i class="grip">${GRIP}</i>`);
     const slot = document.createElement('div');
     slot.className = 'slot';
     slot.style.setProperty('--card', COLORS[l.color][1]);
@@ -189,6 +202,7 @@ function openList(id, from) {
   $('view').classList.remove('slim');
   $('home').inert = true;
   commit();
+  stayAwake();
   $('scroll').scrollTop = 0;
   move($('view'), { clipPath: [cutout(from), 'inset(0px 0px 0px 0px round 0px)'] }, 380);
   move($('content'), { opacity: [0, 0, 1] }, 380);
@@ -200,6 +214,7 @@ function goHome(dragged = 0) {
   atHome = true;
   $('home').inert = false;
   commit();
+  stayAwake();
   const card = $('cards').querySelector(`[data-id="${CSS.escape(String(id))}"]`);
   if (card) reveal(card, $('home'), 100);
   // Shrinks back into its card. A deleted list has no card, so it drops away.
@@ -222,12 +237,12 @@ function createList(from) {
 $('starters').onclick = e => {
   const b = e.target.closest('button');
   if (!b || !atHome) return;
-  const l = newList(b.textContent, [...$('starters').children].indexOf(b));
+  const l = newList(b.textContent.trim(), [...$('starters').children].indexOf(b));
   state.lists.push(l);
   openList(l.id, b);
   openAdd();
 };
-[...$('starters').children].forEach((b, i) => b.style.setProperty('--dot', `color-mix(in srgb, ${COLORS[i][1]} 60%, #fff)`));
+[...$('starters').children].forEach((b, i) => b.style.setProperty('--card', COLORS[i][1]));
 $('welcome').addEventListener('pointerdown', e => {
   if (e.target.closest('button') && !calm.matches) $('hello').animate({ transform: ['none', 'scale(1.08, .9)', 'translateY(-26px) scale(.95, 1.06)', 'scale(1.05, .95)', 'none'] }, { duration: 480, easing: 'ease-out' });
 });
@@ -242,7 +257,25 @@ $('cards').addEventListener('pointerdown', e => {
   const slot = e.target.closest('.slot');
   if (!slot || !e.isPrimary || e.button) return;
   const l = state.lists.find(x => x.id === slot.firstElementChild.dataset.id);
-  startSwipe(e, slot, { left: { hold: true, run: release => askDelete(l, release) } });
+  const acts = { left: { hold: true, run: release => askDelete(l, release) } }, grip = e.target.closest('.grip');
+  if (grip) fromGrip(e, slot, grip, acts, $('home'), saveCards);
+  else startSwipe(e, slot, acts);
+});
+function saveCards() {
+  const order = [...$('cards').children].map(s => state.lists.find(l => l.id === s.firstElementChild.dataset.id)).filter(Boolean);
+  state.lists = [...order, ...state.lists.filter(l => !order.includes(l))];
+  commit();
+}
+// With a keyboard, the arrow keys move the focused list.
+$('cards').addEventListener('keydown', e => {
+  const slot = e.target.closest('.slot'), up = e.key === 'ArrowUp';
+  if (!slot || !(up || e.key === 'ArrowDown')) return;
+  e.preventDefault();
+  const by = up ? slot.previousElementSibling : slot.nextElementSibling, id = slot.firstElementChild.dataset.id;
+  if (!by) return;
+  if (up) by.before(slot); else by.after(slot);
+  saveCards();
+  $('cards').querySelector(`[data-id="${CSS.escape(id)}"]`).focus();
 });
 
 /* ---------- deleting a list ---------- */
@@ -594,12 +627,12 @@ $('scroll').addEventListener('pointerdown', e => {
   const li = e.target.closest('li');
   if (!li) return;
   const grip = e.target.closest('.grip');
-  if (grip) fromGrip(e, li, grip);
+  if (grip) fromGrip(e, li, grip, itemSwipes(li), $('scroll'), saveOrder);
   else if (!li.querySelector('[contenteditable]')) startSwipe(e, li, itemSwipes(li));
 });
 
 // On the handle, moving sideways swipes the item and moving up or down drags it.
-function fromGrip(e, li, grip) {
+function fromGrip(e, li, grip, acts, box, done) {
   touching = true;
   const pick = ev => {
     if (ev.pointerId !== e.pointerId) return;
@@ -607,7 +640,7 @@ function fromGrip(e, li, grip) {
     const moving = ev.type === 'pointermove';
     if (moving && y < 5 && x < 9) return;
     for (const t of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(t, pick);
-    if (moving) return x > y ? startSwipe(e, li, itemSwipes(li)) : startDrag(e, li, grip);
+    if (moving) return x > y ? startSwipe(e, li, acts) : startDrag(e, li, grip, box, done);
     touching = false;
     if (stale) render();
   };
@@ -704,12 +737,13 @@ function startSwipe(e, li, acts) {
   addEventListener('pointercancel', end);
 }
 
-function startDrag(e, li, grip) {
+function startDrag(e, li, grip, box, done) {
   e.preventDefault();
   if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
   if (!li.isConnected) return;
   touching = true;
-  const ul = $('active'), box = $('scroll');
+  const ul = li.parentNode;
+  swiped = true; // so letting go doesn't also count as a tap
   let y = e.clientY, shift = 0, frame;
   const grab = y - li.getBoundingClientRect().top;
   try { grip.setPointerCapture(e.pointerId); } catch (err) {}
@@ -752,7 +786,7 @@ function startDrag(e, li, grip) {
     removeEventListener('pointercancel', end);
     ul.classList.remove('dragging');
     touching = false;
-    saveOrder();
+    done();
   };
   addEventListener('pointermove', move);
   addEventListener('pointerup', end);
@@ -817,6 +851,7 @@ $('clearDone').onclick = () => {
 /* ---------- menu ---------- */
 function menu(open) {
   $('menu').hidden = $('backdrop').hidden = !open;
+  if (open) move($('menu'), { transform: ['scale(.86) translateY(-8px)', 'none'], opacity: [0, 1] }, 240);
   $('swatches').replaceChildren(...COLORS.map(([name, hex], i) => {
     const b = document.createElement('button');
     b.dataset.color = i;
@@ -886,6 +921,35 @@ function useNewVersion() {
   if (newVersion && atHome && $('toast').hidden && $('ask').hidden) location.reload();
 }
 
+/* ---------- keeping the screen on ---------- */
+// An open list keeps the phone from locking, until ten minutes pass without a touch.
+const AWAKE_TIME = 10 * 60000;
+let awake = null, asking = false, awakeTimer;
+const canWake = () => !atHome && !document.hidden && !DEMO && 'wakeLock' in navigator;
+function letSleep() {
+  clearTimeout(awakeTimer);
+  if (awake) awake.release().catch(() => {});
+  awake = null;
+}
+async function stayAwake() {
+  if (!canWake()) return letSleep();
+  clearTimeout(awakeTimer);
+  awakeTimer = setTimeout(letSleep, AWAKE_TIME);
+  if (awake || asking) return;
+  asking = true;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!canWake()) lock.release().catch(() => {});
+    else {
+      awake = lock;
+      lock.addEventListener('release', () => { if (awake === lock) awake = null; });
+    }
+  } catch (e) { /* refused, such as in Low Power Mode */ }
+  asking = false;
+}
+document.addEventListener('visibilitychange', stayAwake);
+addEventListener('pointerdown', stayAwake);
+
 /* ---------- phone behaviour ---------- */
 // iOS slides the whole page up when the keyboard would cover the focused field. To keep the header
 // still, the app shrinks to the space above the keyboard first, so nothing needs to slide.
@@ -939,19 +1003,24 @@ if (vv) {
   }, 150)); // late enough that a tap that closed the keyboard lands before anything moves
 }
 
-addEventListener('storage', e => { if (e.key === KEY && e.newValue) {
+addEventListener('storage', e => { if (e.key === KEY && e.newValue && !DEMO) {
   state = load();
   if (!atHome && !state.lists.some(l => l.id === state.current)) goHome();
   else render();
 } });
 
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
-$('hint').hidden = !(iPhone && !navigator.standalone);
+$('hint').hidden = !(iPhone && !navigator.standalone) || DEMO;
 
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 $('version').textContent = 'v' + VERSION;
-if ('serviceWorker' in navigator) {
+if (DEMO) {
+  document.documentElement.classList.add('demo');
+  const s = document.createElement('script');
+  s.src = 'demo.js';
+  document.body.append(s);
+} else if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker;
   const updating = !!sw.controller;
   sw.addEventListener('controllerchange', () => { newVersion = updating; useNewVersion(); });

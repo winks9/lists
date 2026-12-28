@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tote</title>
+<script>
+// In a browser this link shows the homepage. From the Home Screen it opens straight to the lists.
+if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !/[?&](app|demo)\b/.test(location.search) && !/about/.test(location.pathname)) location.replace('about.html');
+</script>
+<meta name="description" content="A fast grocery list for iPhone. Swipe to check things off. Free, works offline, no account.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tote">
+<meta property="og:title" content="Tote: the list that keeps up with you">
+<meta property="og:description" content="A fast grocery list for iPhone. Swipe to check things off. Free, works offline, no account.">
+<meta property="og:url" content="https://winks9.github.io/lists/">
+<meta property="og:image" content="https://winks9.github.io/lists/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Tote bag, smiling, beside the words: The list that keeps up with you.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tote">
@@ -16,15 +31,6 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<aside id="about">
-  <img src="mascot.svg" alt="" width="84" height="87">
-  <h2>Grocery lists without all the tapping</h2>
-  <p>Swipe right when it's in the cart, and left to delete it. Drag to reorder. It works offline, needs no account, and your lists stay on your phone.</p>
-  <div class="get">
-    <img src="qr.svg" alt="QR code that opens Tote" width="116" height="116">
-    <p><b>Get it on your iPhone</b><br>Scan this, then tap Share and Add to Home Screen.</p>
-  </div>
-</aside>
 <div id="app">
   <div id="home">
     <h1><img src="mascot.svg" alt="" width="38" height="39">Tote<small id="version" aria-hidden="true"></small></h1>
@@ -37,11 +43,15 @@
           <g class="body">
             <path class="handle" d="M178 214v-44a78 78 0 0 1 156 0v44" fill="none" stroke="#e9b93f" stroke-width="26" stroke-linecap="round"/>
             <path d="M128 196h256a26 26 0 0 1 26 23l19 176a44 44 0 0 1-44 49H127a44 44 0 0 1-44-49l19-176a26 26 0 0 1 26-23z" fill="url(#bag3)"/>
-            <g class="look" fill="none" stroke="#10231a" stroke-linecap="round" stroke-linejoin="round"><path class="eyes" d="M184 272v18M328 272v18" stroke-width="32"/><path d="M212 344l32 32 60-62" stroke-width="28"/></g>
+            <g class="look" fill="none" stroke="#10231a" stroke-linecap="round" stroke-linejoin="round"><path class="eyes" d="M184 272v18M328 272v18" stroke-width="32"/><path d="M212 354l30 30 52-54" stroke-width="26"/></g>
           </g>
         </svg>
         <button id="firstBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
-        <div id="starters" role="group" aria-label="Start with"><button>Groceries</button><button>Packing</button><button>To-do</button></div>
+        <div id="starters" role="group" aria-label="Start with">
+          <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 10h17l-1.700 8.600a2 2 0 0 1-2 1.600H7.200a2 2 0 0 1-2-1.600zM8 10l3-6M16 10l-3-6M9.500 13.500v3.300M14.500 13.500v3.300"/></svg>Groceries</button>
+          <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 8h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 8V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V8M8 8v12M16 8v12"/></svg>Packing</button>
+          <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 7l1.800 1.800L8.500 5.500M3.500 16l1.800 1.800 3.200-3.300M12.500 7.500h8M12.500 16.500h8"/></svg>To-do</button>
+        </div>
       </div>
       <button id="restore">Restore from a backup</button>
     </div>
@@ -69,7 +79,7 @@
   <main id="scroll"><div id="content">
     <ul id="active" aria-label="Items"></ul>
     <p id="learn" hidden>Swipe right for done, left to delete.</p>
-    <button id="clearDone" hidden>Clear done</button>
+    <button id="clearDone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500l4 4L16.500 8M12.500 15.500l1 1L22 8"/></svg><span></span></button>
     <div id="empty" hidden>
       <p>That's everything</p>
     </div>
@@ -109,10 +119,12 @@
   <div id="backdrop" hidden></div>
   <div id="menu" hidden>
     <div id="swatches" role="group" aria-label="List color"></div>
-    <button data-act="uncheck">Uncheck all</button>
-    <button data-act="export">Export backup</button>
-    <button data-act="import">Import backup</button>
-    <button data-act="delete" class="danger">Delete this list</button>
+    <button data-act="uncheck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4.500v4h4"/></svg>Uncheck all</button>
+    <hr>
+    <button data-act="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Back up all lists</button>
+    <button data-act="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11.500l4 4 4-4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Restore from a backup</button>
+    <hr>
+    <button data-act="delete" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12a1.500 1.500 0 0 0 1.500 1.500h6.400a1.500 1.500 0 0 0 1.500-1.500l.8-12M10 11v5.500M14 11v5.500"/></svg>Delete this list</button>
   </div>
   <div id="ask" role="alertdialog" aria-modal="true" hidden>
     <div tabindex="-1">
