@@ -109,7 +109,6 @@ function render() {
   if (pop) pop.classList.add('pop');
   popId = null;
   if (document.activeElement !== $('title')) $('title').value = l.name;
-  renderTabs();
 }
 
 function renderHome() {
@@ -131,25 +130,6 @@ function renderHome() {
   $('newBtn').hidden = !state.lists.length;
 }
 
-function renderTabs() {
-  const tabs = state.lists.map(l => {
-    const b = document.createElement('button');
-    b.dataset.id = l.id;
-    b.textContent = l.name;
-    if (l.id === state.current) b.setAttribute('aria-current', 'true');
-    return b;
-  });
-  const add = document.createElement('button');
-  add.className = 'new';
-  add.textContent = '+';
-  add.setAttribute('aria-label', 'New list');
-  $('tabs').replaceChildren(...tabs, add);
-}
-function revealTab() {
-  const t = $('tabs').querySelector('[aria-current]');
-  if (t) $('tabs').scrollLeft = t.offsetLeft - ($('tabs').clientWidth - t.offsetWidth) / 2;
-}
-
 /* ---------- moving between screens ---------- */
 let atHome = true;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -167,11 +147,11 @@ function openList(id, from) {
   $('home').inert = true;
   commit();
   $('scroll').scrollTop = 0;
-  revealTab();
   move($('view'), { clipPath: [cutout(from), 'inset(0px 0px 0px 0px round 0px)'] }, 380);
   move($('content'), { opacity: [0, 0, 1] }, 380);
 }
-function goHome() {
+// dragged: how far a back swipe has already moved the list, in pixels.
+function goHome(dragged = 0) {
   if (document.activeElement) document.activeElement.blur();
   const id = state.current;
   atHome = true;
@@ -180,33 +160,21 @@ function goHome() {
   const card = $('cards').querySelector(`[data-id="${CSS.escape(String(id))}"]`);
   if (card) card.scrollIntoView({ block: 'nearest' });
   // Shrinks back into its card. A deleted list has no card, so it drops away.
-  const out = card
+  const out = dragged
+    ? move($('view'), { transform: [`translateX(${dragged}px)`, 'translateX(105%)'] }, 240)
+    : card
     ? move($('view'), { clipPath: ['inset(0px 0px 0px 0px round 0px)', cutout(card)], opacity: [1, 1, 0] }, 320)
     : move($('view'), { transform: ['none', 'translateY(40%) scale(.9)'], opacity: [1, 0] }, 260);
-  out.onfinish = () => { if (atHome) $('view').hidden = true; };
+  out.onfinish = () => { if (atHome) $('view').hidden = true; $('view').classList.remove('sliding'); };
 }
 function createList(from) {
   const l = newList('New list', nextColor());
   state.lists.push(l);
-  if (from) openList(l.id, from);
-  else switchTo(l.id);
+  openList(l.id, from);
   $('title').focus();
   $('title').select();
 }
-// Slides toward the tab you picked.
-function switchTo(id) {
-  const spot = i => state.lists.findIndex(l => l.id === i);
-  const way = Math.sign(spot(id) - spot(state.current));
-  if (!way) return;
-  state.current = id;
-  commit();
-  $('scroll').scrollTop = 0;
-  revealTab();
-  const slide = { transform: [`translateX(${way * 48}px)`, 'none'], opacity: [0, 1] };
-  move($('content'), slide, 260);
-  move(document.querySelector('.head'), slide, 260);
-}
-$('homeBtn').onclick = goHome;
+$('homeBtn').onclick = () => goHome();
 $('cards').onclick = e => { const b = e.target.closest('button'); if (b) openList(b.dataset.id, b); };
 $('newBtn').onclick = $('firstBtn').onclick = e => createList(e.currentTarget);
 $('restore').onclick = () => $('file').click();
@@ -312,8 +280,59 @@ $('scroll').addEventListener('click', e => {
   else if (e.target.closest('.text')) edit(e.target.closest('.text'), li.dataset.id);
 });
 
-$('scroll').addEventListener('pointerdown', e => {
+// Swipe right to go home: from the left edge, or anywhere that isn't an item.
+const atEdge = e => e.clientX - $('view').getBoundingClientRect().left < 26;
+$('view').addEventListener('pointerdown', e => {
   swiped = false;
+  if (!e.isPrimary || e.button || atHome || e.target.closest('footer')) return;
+  if (!atEdge(e) && e.target.closest('li')) return;
+  if (document.activeElement === $('title') && e.target === $('title')) return;
+  startBack(e);
+}, true);
+$('view').addEventListener('click', e => {
+  if (swiped && !e.target.closest('#scroll')) { swiped = false; e.preventDefault(); e.stopPropagation(); }
+}, true);
+
+function startBack(e) {
+  const view = $('view'), x0 = e.clientX, y0 = e.clientY;
+  let on = false, dx = 0, lastX = x0, lastT = e.timeStamp, speed = 0;
+  touching = true;
+  const drag = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    dx = Math.max(0, ev.clientX - x0);
+    if (!on) {
+      if (Math.abs(ev.clientY - y0) > 10 || ev.clientX - x0 < -10) return drop(ev);
+      if (dx < 10) return;
+      on = swiped = true;
+      renderHome();
+      if (document.activeElement) document.activeElement.blur();
+      view.classList.add('sliding');
+      try { view.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    const dt = ev.timeStamp - lastT;
+    if (dt > 0) { speed = (ev.clientX - lastX) / dt; lastX = ev.clientX; lastT = ev.timeStamp; }
+    view.style.transform = `translateX(${dx}px)`;
+  };
+  const drop = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    removeEventListener('pointermove', drag);
+    removeEventListener('pointerup', drop);
+    removeEventListener('pointercancel', drop);
+    touching = false;
+    if (!on) { if (stale) setTimeout(render, 60); return; }
+    if (ev.timeStamp - lastT > 80) speed = 0;
+    view.style.transform = '';
+    if (ev.type === 'pointerup' && (dx > view.offsetWidth * 0.35 || (dx > 40 && speed > 0.5))) return goHome(dx);
+    move(view, { transform: [`translateX(${dx}px)`, 'none'] }, 220).onfinish = () => view.classList.remove('sliding');
+    if (stale) render();
+  };
+  addEventListener('pointermove', drag);
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+}
+
+$('scroll').addEventListener('pointerdown', e => {
+  if (atEdge(e)) return;
   if (!e.isPrimary || e.button) return;
   const li = e.target.closest('li');
   if (!li) return;
@@ -453,19 +472,9 @@ $('active').addEventListener('keydown', e => {
 });
 
 /* ---------- lists ---------- */
-$('tabs').onclick = e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  $('title').blur();
-  if (b.classList.contains('new')) {
-    createList();
-  } else switchTo(b.dataset.id);
-};
 $('title').oninput = () => {
   list().name = $('title').value.trim() || 'Untitled';
   save();
-  renderTabs();
-  revealTab();
 };
 $('title').onblur = () => { if (list()) $('title').value = list().name; };
 $('title').onkeydown = e => {
