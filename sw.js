@@ -1,5 +1,5 @@
 // Opens instantly from the saved copy, then refreshes it for next time.
-const CACHE = 'lists-app-v14';
+const CACHE = 'lists-app-v15';
 const FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'mascot.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -73,9 +73,9 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 #firstBtn svg { width: 48px; height: 48px; }
 #first p { font-size: 22px; font-weight: 700; margin-top: 20px; }
 #restore { height: 48px; padding: 0 16px; font-size: 16px; color: #b4beb9; }
-/* Only the pinned app may be full-screen tall. A taller page gives iOS something to scroll when the keyboard opens. */
-@media (display-mode: standalone) { #app { height: 100vh; } }
-body { position: fixed; inset: 0; width: 100%; }
+/* On the Home Screen, iOS reports a page height that leaves out the status bar, and cuts off anything past the page.
+   So the page itself must be full-screen tall. #app is pinned, and fit() undoes any scrolling this allows. */
+@media (display-mode: standalone) { html, body, #app { height: 100vh; } }
 
 /* Header: the list's color */
 header { flex: none; touch-action: none; color: #fff; padding-top: env(safe-area-inset-top); }
