@@ -86,11 +86,9 @@ function render() {
   if (touching) { stale = true; return; }
   stale = false;
   if (!list()) atHome = true;
-  const color = atHome ? '#0b0d0c' : COLORS[list().color][1];
-  document.querySelector('meta[name=theme-color]').content = color;
   document.documentElement.classList.toggle('at-home', atHome);
   if (atHome) return renderHome();
-  document.documentElement.style.setProperty('--c', color);
+  document.documentElement.style.setProperty('--c', COLORS[list().color][1]);
   const l = list();
   state.current = l.id;
   const total = l.items.length, done = l.items.filter(i => i.doneAt).length, all = total > 0 && done === total;
