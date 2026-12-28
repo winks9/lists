@@ -16,7 +16,8 @@
   const copy = card.querySelector('.copy');
   copy.addEventListener('click', async () => {
     const link = document.querySelector('link[rel=canonical]').href;
-    try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied. Now paste it in Safari'; }
+    try { await navigator.clipboard.writeText(link + 'about.html#install'); // opens straight to this card
+      copy.textContent = 'Copied. Now paste it in Safari'; }
     catch (e) { copy.textContent = link.replace('https://', ''); } // no clipboard here, so show it to type
   });
 })();

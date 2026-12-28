@@ -15,7 +15,7 @@ with sync_playwright() as p:
     b=p.webkit.launch()
     srv=subprocess.Popen(['python3','-m','http.server','8774','--bind','127.0.0.1','-d',A],stderr=subprocess.DEVNULL)
     import atexit; atexit.register(srv.kill); time.sleep(1); errs=[]
-    ctx=b.new_context(**{**p.devices['iPhone 15'],'viewport':{'width':440,'height':956}}); g=ctx.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.goto(U+'?app')
+    ctx=b.new_context(**{**p.devices['iPhone 15'],'viewport':{'width':440,'height':956},'service_workers':'block'}); ctx.route('**/items.js',lambda r:r.fulfill(content_type='text/javascript',body='const IDEAS={food:[],trip:[]}')); g=ctx.new_page(); g.on('pageerror',lambda e:errs.append(str(e))); g.goto(U+'?app')
     def put(*a):
         for x in a: g.keyboard.type(x); g.keyboard.press('Enter')
     items=lambda:g.evaluate("list().items.map(i=>i.text+(i.doneAt?'*':''))"); chips=lambda:g.locator('#chips button').all_inner_texts() if g.locator('#chips').is_visible() else []

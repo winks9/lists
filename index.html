@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="0.14.0">
+<meta name="version" content="0.15.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tote</title>
 <script>
@@ -15,7 +15,7 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
 <meta property="og:title" content="Tote: the list that keeps up with you">
 <meta property="og:description" content="A fast grocery list for iPhone. Swipe to check things off. Free, works offline, no account.">
 <meta property="og:url" content="https://winks9.github.io/lists/">
-<meta property="og:image" content="https://winks9.github.io/lists/preview.png">
+<meta property="og:image" content="https://winks9.github.io/lists/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Tote bag, smiling, beside the words: The list that keeps up with you.">
@@ -30,12 +30,14 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<noscript><style>#app { display: none; }</style></noscript>
 </head>
 <body>
+<noscript><p style="padding: 80px 24px; color: #fff">Tote needs JavaScript. <a href="about.html" target="_top" style="color: inherit">See what it does</a></p></noscript>
 <div id="app">
   <div id="home">
     <h1><img src="mascot.svg" alt="" width="38" height="39">Tote<small id="version" aria-hidden="true"></small></h1>
-    <p id="hint" hidden><a href="about.html#install">Add Tote to your Home Screen</a> before you start your lists. Lists made in the browser don't carry over.</p>
+    <p id="hint" hidden><a href="about.html#install">Add Tote to your Home Screen</a> before you start your lists. Safari can erase lists made here after a week away, and they don't carry over.</p>
     <div id="cards"></div>
     <div id="first" hidden>
       <div id="welcome">
@@ -149,6 +151,7 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
   </div>
   <input id="file" type="file" accept=".json,application/json" hidden>
 </div>
+<script src="items.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

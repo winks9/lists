@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -519,25 +519,44 @@ function openAdd() {
   makeRoom();
   $('add').focus({ preventScroll: true });
 }
-// Past items that fit what's typed. With nothing typed, the ones you add most.
+// What fits what's typed: your own items first, then common ones. With nothing typed, the ones you add
+// most, and on a list whose name says what it's for, the basics.
+const stem = text => key(text).replace(/e?s$/, '').replace(/e$/, ''); // Banana and Bananas are one thing
+function ideas(typing) {
+  const name = list().name;
+  if (/to.?do|task|chore|errand|work/i.test(name)) return [];
+  if (/pack|trip|travel|camp|vacation|holiday|flight|luggage/i.test(name)) return typing ? [...IDEAS.trip, ...IDEAS.food] : IDEAS.trip;
+  if (typing) return [...IDEAS.food, ...IDEAS.trip];
+  return /grocer|food|market|costco|trader|whole ?foods|safeway|walmart|target|kitchen|pantry/i.test(name) ? IDEAS.food : [];
+}
 function suggestions() {
-  const q = tidy($('add').value).toLowerCase(), here = new Set(list().items.filter(i => !i.doneAt).map(i => key(i.text)));
-  const mine = h => !!(h.in && h.in[list().id]); // this list's own items come first
-  const starts = h => h.text.toLowerCase().startsWith(q);
-  return state.history
-    .filter(h => !here.has(key(h.text)) && (q ? starts(h) || h.text.toLowerCase().includes(' ' + q) : h.n > 1))
-    .sort((a, b) => starts(b) - starts(a) || mine(b) - mine(a) || b.n - a.n || b.t - a.t)
-    .slice(0, 8);
+  const q = tidy($('add').value).toLowerCase(), l = list();
+  const taken = new Set(l.items.filter(i => !i.doneAt).map(i => stem(i.text)));
+  const mine = h => !!(h.in && h.in[l.id]); // this list's own items come first
+  const starts = text => text.toLowerCase().startsWith(q), fits = text => starts(text) || text.toLowerCase().includes(' ' + q);
+  const own = state.history
+    .filter(h => q ? fits(h.text) : h.n > 1)
+    .sort((a, b) => starts(b.text) - starts(a.text) || mine(b) - mine(a) || b.n - a.n || b.t - a.t)
+    .map(h => h.text);
+  const common = ideas(!!q).filter(fits).sort((a, b) => starts(b) - starts(a)); // otherwise stays in order of how common they are
+  const found = [];
+  for (const text of [...own, ...common]) {
+    if (taken.has(stem(text))) continue;
+    taken.add(stem(text));
+    found.push(text);
+    if (found.length === 8) break;
+  }
+  return found;
 }
 function showChips() {
   const typed = !!tidy($('add').value); // the button adds what's typed, or finishes when there's nothing to add
   $('addForm').classList.toggle('typed', typed);
   $('addBtn').setAttribute('aria-label', typed ? 'Add' : 'Finish adding');
   const found = suggestions();
-  $('chips').replaceChildren(...found.map(h => {
+  $('chips').replaceChildren(...found.map(text => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = h.text;
+    b.textContent = text;
     return b;
   }));
   $('chips').scrollLeft = 0;
@@ -1133,7 +1152,7 @@ if (!DEMO && state.open && Date.now() - state.seen < RETURN_TIME && state.lists.
 }
 render();
 stayAwake();
-if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if (navigator.standalone && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 $('version').textContent = 'v' + VERSION;
 if (DEMO) {
   document.documentElement.classList.add('demo');

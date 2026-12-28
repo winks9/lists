@@ -14,7 +14,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
 <meta property="og:title" content="Tote: the list that keeps up with you">
 <meta property="og:description" content="A fast grocery list for iPhone. Swipe to check things off. Free, works offline, no account.">
 <meta property="og:url" content="https://winks9.github.io/lists/">
-<meta property="og:image" content="https://winks9.github.io/lists/preview.png">
+<meta property="og:image" content="https://winks9.github.io/lists/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Tote bag, smiling, beside the words: The list that keeps up with you.">
@@ -35,7 +35,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
   <section id="hero">
     <svg class="bag hello" viewBox="60 60 392 404" aria-hidden="true"><defs><linearGradient id="ga" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fe0a0"/><stop offset="1" stop-color="#f4cf4a"/></linearGradient></defs><g class="body"><path class="handle" d="M178 214v-44a78 78 0 0 1 156 0v44" fill="none" stroke="#e9b93f" stroke-width="26" stroke-linecap="round"/><path d="M128 196h256a26 26 0 0 1 26 23l19 176a44 44 0 0 1-44 49H127a44 44 0 0 1-44-49l19-176a26 26 0 0 1 26-23z" fill="url(#ga)"/><g class="look" fill="none" stroke="#10231a" stroke-linecap="round" stroke-linejoin="round"><path class="eyes" d="M184 272v18M328 272v18" stroke-width="32"/><path d="M212 354l30 30 52-54" stroke-width="26"/></g></g></svg>
     <h1>The list that <em>keeps up</em> with you</h1>
-    <p class="lead">A grocery list for your iPhone, without all the tapping.</p>
+    <p class="lead">A grocery list for your iPhone. Swipe to check things off.</p>
     <div class="go"><a class="main" href="#get">Get Tote</a><a class="more" href="./?app">Try it in the browser</a></div>
     <p class="facts">Free &middot; Works offline &middot; No account</p>
     <div id="phone"><div><iframe src="./?demo" title="Tote running with sample lists" scrolling="no"></iframe><i aria-hidden="true"></i></div></div>
@@ -47,12 +47,12 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
         <div class="glass"><p class="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>Eggs</p><p class="swipe"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></b>Olive oil</p><p><u></u>Bananas</p></div>
       </div>
       <h2>Swipe, done</h2>
-      <p>Swipe right when it's in the cart, left to delete it. Changed your mind? Undo is right there.</p>
+      <p>Swipe right when it's in the cart, left to delete it. Deleted the wrong thing? Undo is right there.</p>
     </article>
     <article style="--g: 70 110 220">
       <div class="art" aria-hidden="true"><div class="chips"><span>Milk</span><span>Oat milk</span><span>Mild salsa</span></div><div class="field">mi</div></div>
       <h2>Remembers your usuals</h2>
-      <p>Type a letter or two and tap. The things you buy every week are already there.</p>
+      <p>Type a letter or two and tap. Common groceries are there from day one, and your own usuals come first.</p>
     </article>
     <article style="--g: 200 50 100">
       <div class="art party" aria-hidden="true"><i style="left:12%;top:22%;rotate:20deg;background:#f4cf4a"></i><i style="left:22%;top:58%;rotate:-30deg;background:#4fe0a0"></i><i style="left:30%;top:14%;rotate:50deg;background:#fff"></i><i style="left:70%;top:12%;rotate:-20deg;background:#4fe0a0"></i><i style="left:80%;top:46%;rotate:35deg;background:#f4cf4a"></i><i style="left:88%;top:20%;rotate:-50deg;background:#fff"></i><i style="left:16%;top:80%;rotate:10deg;background:#fff"></i><i style="left:84%;top:76%;rotate:15deg;background:#4fe0a0"></i><svg class="bag " viewBox="60 60 392 404" aria-hidden="true"><defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fe0a0"/><stop offset="1" stop-color="#f4cf4a"/></linearGradient></defs><g class="body"><path class="handle" d="M178 214v-44a78 78 0 0 1 156 0v44" fill="none" stroke="#e9b93f" stroke-width="26" stroke-linecap="round"/><path d="M128 196h256a26 26 0 0 1 26 23l19 176a44 44 0 0 1-44 49H127a44 44 0 0 1-44-49l19-176a26 26 0 0 1 26-23z" fill="url(#gb)"/><path d="M158 292q22-34 44 0M310 292q22-34 44 0" fill="none" stroke="#10231a" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M208 322h96q-6 56-48 56t-48-56z" fill="#10231a" stroke="#10231a" stroke-width="10" stroke-linejoin="round"/></g></svg></div>
@@ -73,12 +73,12 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
 
   <section id="get">
     <h2>On your Home Screen in <em>a few taps</em></h2>
+    <div class="qr"><img src="qr.svg" alt="QR code that opens this page on your phone" width="132" height="132"><p><b>On a computer?</b><br>Scan this with your iPhone camera, then follow these steps.</p></div>
     <ol>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500L12 3.500l4 4M7 10.500H6a1.500 1.500 0 0 0-1.500 1.500v7A1.500 1.500 0 0 0 6 20.500h12a1.500 1.500 0 0 0 1.500-1.500v-7a1.500 1.500 0 0 0-1.500-1.500h-1"/></svg><b>Tap Share</b><span>Open this page in Safari. If you don't see Share, look under the &bull;&bull;&bull; button.</span></li>
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8.500v7M8.500 12h7"/></svg><b>Add to Home Screen</b><span>Scroll down the Share menu to find it, then tap Add.</span></li>
-      <li><img src="icon-180.png" alt="" width="44" height="44"><b>Open Tote</b><span>Start your lists there. Lists made in the browser don't carry over.</span></li>
+      <li><img src="icon-180.png" alt="" width="44" height="44"><b>Open Tote</b><span>Do it once while you're online. After that, it works without a signal.</span></li>
     </ol>
-    <div class="qr"><img src="qr.svg" alt="QR code that opens this page on your phone" width="132" height="132"><p><b>On a computer?</b><br>Scan this with your iPhone camera.</p></div>
   </section>
 </main>
 <dialog id="install" aria-labelledby="installTitle">
@@ -89,7 +89,8 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) lo
       <h2 id="installTitle">Put Tote on your Home Screen</h2>
       <p class="step more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3.600"/></svg><span>Tap <b>&bull;&bull;&bull;</b> below</span></p>
       <p class="step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500L12 3.500l4 4M7 10.500H6a1.500 1.500 0 0 0-1.500 1.500v7A1.500 1.500 0 0 0 6 20.500h12a1.500 1.500 0 0 0 1.500-1.500v-7a1.500 1.500 0 0 0-1.500-1.500h-1"/></svg><span>Tap <b>Share</b></span></p>
-      <p class="step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8.500v7M8.500 12h7"/></svg><span>Scroll to <b>Add to Home Screen</b></span></p>
+      <p class="step"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM12 8.500v7M8.500 12h7"/></svg><span>Scroll to <b>Add to Home Screen</b>, then tap <b>Add</b></span></p>
+      <p class="note">Open Tote once while you're online. After that, it works without a signal.</p>
     </div>
     <div class="first">
       <h2>Open this in Safari first</h2>

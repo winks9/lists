@@ -1,7 +1,7 @@
 // Keeps one complete, matching copy of the app on the phone, so it opens instantly and without a signal.
-const VERSION = '0.14.0'; // tests/bump.py changes this here and in the three files checked below
+const VERSION = '0.15.0'; // tests/bump.py changes this here and in the three files checked below
 const CACHE = 'lists-app-' + VERSION;
-const FILES = ['./', 'style.css', 'app.js', 'demo.js', 'manifest.webmanifest', 'mascot.svg', 'icon-180.png', 'icon-192.png'];
+const FILES = ['./', 'style.css', 'app.js', 'items.js', 'demo.js', 'manifest.webmanifest', 'mascot.svg', 'icon-180.png', 'icon-192.png'];
 const STAMPED = ['./', 'style.css', 'app.js'];
 
 // GitHub can publish files a few moments apart. If they don't all belong to this version, the

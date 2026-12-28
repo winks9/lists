@@ -9,4 +9,4 @@ with sync_playwright() as p:
         pg.set_content('<style>*{margin:0}svg{display:block;width:100vw}</style>' + open(A + '/icon.svg').read())
         pg.screenshot(path=f'{A}/icon-{n}.png')
     pg.set_viewport_size({'width': 1200, 'height': 630}); pg.set_content(open(T + '/og.html').read())
-    pg.screenshot(path=A + '/preview.png'); b.close()
+    pg.screenshot(path=A + '/preview.jpg', type='jpeg', quality=88); b.close()

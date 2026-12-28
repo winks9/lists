@@ -55,9 +55,11 @@
       render();
       finger.hidden = false;
       point(300, 640);
-      await pause(1400);
-      await tap($('cards').querySelector('button'));
       await pause(900);
+      await tap($('cards').querySelector('button'));
+      await pause(700);
+      await swipe($('active').querySelector('li:not(.is-done) .row'), 190);
+      await pause(1100);
       await tap($('plus'));
       await pause(500);
       for (const s of ['M', 'Mi']) { $('add').value = s; showChips(); await pause(260); }

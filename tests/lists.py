@@ -14,7 +14,7 @@ with sync_playwright() as p:
     b=p.webkit.launch()
     srv=subprocess.Popen(['python3','-m','http.server','8768','--bind','127.0.0.1','-d',A],stderr=subprocess.DEVNULL)
     import atexit; atexit.register(srv.kill); time.sleep(1)
-    ctx=b.new_context(**{**p.devices['iPhone 15'],'viewport':{'width':440,'height':956}}); ctx.set_default_timeout(4000); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    ctx=b.new_context(**{**p.devices['iPhone 15'],'viewport':{'width':440,'height':956},'service_workers':'block'}); ctx.route('**/items.js',lambda r:r.fulfill(content_type='text/javascript',body='const IDEAS={food:[],trip:[]}')); ctx.set_default_timeout(4000); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto(U+'?app'); act=lambda:pg.locator('#active .text').all_inner_texts(); chips=lambda:pg.locator('#chips button').all_inner_texts() if pg.locator('#chips').is_visible() else []
     def new(n):
         pg.locator('#firstBtn' if pg.locator('#firstBtn').is_visible() else '#newBtn').click(); pg.keyboard.type(n); pg.keyboard.press('Enter'); pg.wait_for_timeout(450)
