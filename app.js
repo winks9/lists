@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.8.6';
+const VERSION = '0.8.7';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -790,7 +790,7 @@ $('hint').hidden = !(iPhone && !navigator.standalone);
 
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-$('version').textContent = 'Version ' + VERSION;
+$('version').textContent = 'v' + VERSION;
 if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker;
   const updating = !!sw.controller;
