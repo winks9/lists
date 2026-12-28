@@ -214,7 +214,7 @@ function deleteList(l) {
   const finish = () => {
     state.lists.splice(state.lists.indexOf(l), 1);
     if (atHome) commit(); else goHome();
-    toast(`Deleted ${l.name}`, () => { state.lists.splice(at, 0, l); });
+    toast('deleted', () => { state.lists.splice(at, 0, l); }, l.name);
   };
   if (!atHome || !card) return finish();
   const slot = card.parentNode;
@@ -228,21 +228,44 @@ $('newBtn').onclick = $('firstBtn').onclick = e => createList(e.currentTarget);
 $('restore').onclick = () => $('file').click();
 
 /* ---------- undo ---------- */
-let toastTimer, undoFn;
-function toast(msg, undo) {
+const UNDO_TIME = 6000;
+let toastTimer, undoFn, countdown;
+const [toastText, undoBtn, timeLeft] = $('toast').children;
+
+// name, if given, is shown in bold ahead of the message: "Milk deleted".
+function toast(msg, undo, name) {
   clearTimeout(toastTimer);
   undoFn = undo;
-  $('toast').firstElementChild.textContent = msg;
-  $('toast').lastElementChild.hidden = !undo;
+  const bold = document.createElement('b');
+  bold.textContent = name || '';
+  toastText.replaceChildren(...(name ? [bold, ' ' + msg] : [msg]));
+  undoBtn.hidden = timeLeft.hidden = !undo;
+  $('toast').getAnimations().forEach(a => a.cancel());
   $('toast').hidden = false;
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+  move($('toast'), { transform: ['translateY(24px) scale(.94)', 'none'], opacity: [0, 1] }, 300);
+  if (countdown) countdown.cancel();
+  countdown = timeLeft.animate({ transform: ['scaleX(1)', 'scaleX(0)'] }, { duration: UNDO_TIME, fill: 'forwards' });
+  toastTimer = setTimeout(hideToast, UNDO_TIME);
 }
-$('toast').lastElementChild.onclick = () => {
-  $('toast').hidden = true;
-  if (undoFn) undoFn();
+function hideToast() {
+  clearTimeout(toastTimer);
   undoFn = null;
+  // A newer message cancels this animation, so it never hides the wrong one.
+  move($('toast'), { transform: ['none', 'translateY(16px) scale(.96)'], opacity: [1, 0] }, 180).onfinish = () => { $('toast').hidden = true; };
+}
+undoBtn.onclick = () => {
+  const undo = undoFn;
+  if (!undo) return;
+  hideToast();
+  undo();
   commit();
 };
+// Flick it down or sideways to dismiss it early.
+$('toast').addEventListener('pointerdown', e => {
+  addEventListener('pointerup', ev => {
+    if (Math.max(ev.clientY - e.clientY, Math.abs(ev.clientX - e.clientX)) > 24) hideToast();
+  }, { once: true });
+});
 
 /* ---------- items ---------- */
 // Drops bullets and checkboxes that come along when pasting from another app.
@@ -263,7 +286,7 @@ function removeItem(id, l = list()) {
   if (at < 0) return;
   const [item] = l.items.splice(at, 1);
   commit();
-  toast(`Deleted ${item.text}`, () => { l.items.splice(at, 0, item); });
+  toast('deleted', () => { l.items.splice(at, 0, item); }, item.text);
 }
 
 function toggle(id, l = list()) {
@@ -429,28 +452,30 @@ function itemSwipes(li) {
 }
 
 // acts.left and acts.right say what each direction does; "away" ones slide off and fold up.
+const REACH = 0.4; // how much of the row a swipe must cover to count
 function startSwipe(e, li, acts) {
   const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY;
   touching = true;
-  let on = false, dx = 0, lastX = x0, lastT = e.timeStamp, speed = 0;
+  let on = false, dx = 0;
+  const reached = () => Math.abs(dx) >= row.offsetWidth * REACH;
   const move = ev => {
     if (ev.pointerId !== e.pointerId) return;
     dx = ev.clientX - x0;
     if (!acts.right) dx = Math.min(0, dx);
     if (!acts.left) dx = Math.max(0, dx);
     if (!on) {
-      if (Math.abs(ev.clientY - y0) > 10) return end();
-      if (Math.abs(dx) < 10) return;
+      const dy = Math.abs(ev.clientY - y0);
+      if (dy > 10) return end();
+      if (Math.abs(dx) < 12 || Math.abs(dx) < dy * 1.5) return; // clearly sideways, not a scroll
       on = swiped = true;
       row.classList.remove('settle');
       try { row.setPointerCapture(e.pointerId); } catch (err) {}
     }
-    const dt = ev.timeStamp - lastT;
-    if (dt > 0) { speed = (ev.clientX - lastX) / dt; lastX = ev.clientX; lastT = ev.timeStamp; }
     li.classList.toggle('to-done', dx > 0);
     li.classList.toggle('to-delete', dx < 0);
     li.style.setProperty('--w', Math.abs(dx) + 'px');
-    li.classList.toggle('armed', Math.abs(dx) > row.offsetWidth * 0.35);
+    li.style.setProperty('--p', Math.min(1, Math.abs(dx) / (row.offsetWidth * REACH)).toFixed(3));
+    li.classList.toggle('armed', reached());
     row.style.transform = `translateX(${dx}px)`;
   };
   const end = ev => {
@@ -460,12 +485,12 @@ function startSwipe(e, li, acts) {
     removeEventListener('pointercancel', end);
     touching = false;
     if (!on) { if (stale) setTimeout(render, 60); return; }
-    if (ev.timeStamp - lastT > 80) speed = 0; // finger paused, so it's not a flick
-    const go = ev.type === 'pointerup' && (Math.abs(dx) > row.offsetWidth * 0.35 || (Math.abs(dx) > 40 && speed * Math.sign(dx) > 0.5));
+    const go = ev.type === 'pointerup' && reached();
     row.classList.add('settle');
     li.classList.toggle('armed', go);
     const act = dx < 0 ? acts.left : acts.right, away = go && act.away;
     li.style.setProperty('--w', away ? '100%' : '0px');
+    if (!go) li.style.setProperty('--p', 0);
     row.style.transform = away ? 'translateX(-100%)' : 'translateX(0)';
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
