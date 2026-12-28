@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.8.9';
+const VERSION = '0.9.0';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -112,7 +112,6 @@ function renderHome() {
     const total = l.items.length, done = l.items.filter(i => i.doneAt).length;
     const b = document.createElement('button');
     b.dataset.id = l.id;
-    b.style.setProperty('--card', COLORS[l.color][1]);
     b.classList.toggle('full', total > 0 && done === total);
     b.setAttribute('aria-label', total ? `${l.name}, ${done} of ${total} done` : `${l.name}, empty`);
     const name = document.createElement('b'), note = document.createElement('span');
@@ -122,6 +121,7 @@ function renderHome() {
     if (total) b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle class="arc" cx="14" cy="14" r="12" pathLength="100" stroke-dasharray="${done / total * 100} 100"/><path d="M9 14.5l3.4 3.4L19 11"/></svg>`);
     const slot = document.createElement('div');
     slot.className = 'slot';
+    slot.style.setProperty('--card', COLORS[l.color][1]);
     slot.append(b);
     return slot;
   }));
@@ -238,7 +238,7 @@ function deleteList(l) {
   };
   if (!atHome || !card) return finish();
   // The card slides the rest of the way off, then the rows below close the gap.
-  const slot = card.parentNode, ms = calm.matches ? 0 : 280;
+  const slot = card.parentNode, ms = calm.matches ? 0 : 300;
   slot.classList.add('to-delete', 'armed');
   card.classList.add('settle');
   card.style.transform = 'translateX(-108%)';
@@ -486,6 +486,7 @@ function itemSwipes(li) {
 
 // acts.left and acts.right say what each direction does; "away" ones slide off and fold up.
 const REACH = 0.4; // how much of the row a swipe must cover to count
+const SLACK = 12;  // travel before a swipe starts; the row then moves from zero instead of jumping
 function startSwipe(e, li, acts) {
   const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY;
   touching = true;
@@ -494,22 +495,25 @@ function startSwipe(e, li, acts) {
   const move = ev => {
     if (ev.pointerId !== e.pointerId) return;
     dx = ev.clientX - x0;
-    if (!acts.right) dx = Math.min(0, dx);
-    if (!acts.left) dx = Math.max(0, dx);
     if (!on) {
       const dy = Math.abs(ev.clientY - y0);
       if (dy > 10) return end();
-      if (Math.abs(dx) < 12 || Math.abs(dx) < dy * 1.5) return; // clearly sideways, not a scroll
-      on = swiped = true;
+      if (Math.abs(dx) < SLACK || Math.abs(dx) < dy * 1.5) return; // clearly sideways, not a scroll
+      swiped = true;
+      if (!(dx < 0 ? acts.left : acts.right)) return end(); // nothing to do in this direction
+      on = true;
       row.classList.remove('settle');
       try { row.setPointerCapture(e.pointerId); } catch (err) {}
     }
+    if (!acts.right) dx = Math.min(0, dx);
+    if (!acts.left) dx = Math.max(0, dx);
+    const shown = Math.sign(dx) * Math.max(0, Math.abs(dx) - SLACK);
     li.classList.toggle('to-done', dx > 0);
-    li.classList.toggle('to-delete', dx < 0);
-    li.style.setProperty('--w', Math.abs(dx) + 'px');
+    li.classList.toggle('to-delete', dx < 0 || !acts.right);
+    li.style.setProperty('--w', Math.abs(shown) + 'px');
     li.style.setProperty('--p', Math.min(1, Math.abs(dx) / (row.offsetWidth * REACH)).toFixed(3));
     li.classList.toggle('armed', reached());
-    row.style.transform = `translateX(${dx}px)`;
+    row.style.transform = `translate3d(${shown}px, 0, 0)`;
   };
   const end = ev => {
     if (ev && ev.pointerId !== e.pointerId) return;
@@ -525,7 +529,7 @@ function startSwipe(e, li, acts) {
     li.style.setProperty('--w', away ? '100%' : '0px');
     if (!go) li.style.setProperty('--p', 0);
     row.style.transform = away ? 'translateX(-100%)' : 'translateX(0)';
-    const quick = calm.matches, ms = quick ? 0 : li.classList.contains('slot') ? 320 : 180;
+    const quick = calm.matches, ms = quick ? 0 : li.classList.contains('slot') ? 420 : 180;
     const shut = () => {
       li.classList.remove('armed');
       li.style.setProperty('--w', '0px');
@@ -540,7 +544,7 @@ function startSwipe(e, li, acts) {
     if (go && act.hold) {
       li.style.setProperty('--w', '84px');
       row.style.transform = 'translateX(-84px)';
-      setTimeout(() => act.run(shut), ms / 2);
+      setTimeout(() => act.run(shut), ms / 3);
       return;
     }
     setTimeout(() => {
