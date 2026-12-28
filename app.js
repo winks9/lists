@@ -57,6 +57,7 @@ function commit() {
 function rowFor(item) {
   const li = document.createElement('li');
   li.dataset.id = item.id;
+  li.classList.toggle('is-done', !!item.doneAt);
   const row = document.createElement('div');
   row.className = 'row';
   const check = document.createElement('button');
@@ -69,13 +70,11 @@ function rowFor(item) {
   text.className = 'text';
   text.textContent = item.text;
   row.append(check, text);
-  if (!item.doneAt) {
-    const grip = document.createElement('button');
-    grip.className = 'grip';
-    grip.setAttribute('aria-label', 'Reorder ' + item.text);
-    grip.innerHTML = GRIP;
-    row.append(grip);
-  }
+  const grip = document.createElement('button');
+  grip.className = 'grip';
+  grip.setAttribute('aria-label', 'Reorder ' + item.text);
+  grip.innerHTML = GRIP;
+  row.append(grip);
   li.append(row);
   return li;
 }
@@ -94,17 +93,15 @@ function render() {
   document.documentElement.style.setProperty('--c', color);
   const l = list();
   state.current = l.id;
-  const active = l.items.filter(i => !i.doneAt);
-  const done = l.items.filter(i => i.doneAt).sort((a, b) => b.doneAt - a.doneAt);
-  $('active').replaceChildren(...active.map(rowFor));
-  $('done').replaceChildren(...done.map(rowFor));
-  $('doneWrap').hidden = !done.length;
-  $('empty').hidden = !!active.length;
-  $('empty').classList.toggle('all', !!done.length);
-  $('empty').lastElementChild.textContent = done.length ? "That's everything" : 'Add your first item below';
-  $('learn').hidden = !active.length || (state.learned.done && state.learned.delete);
-  $('count').textContent = l.items.length ? `${done.length} of ${l.items.length} done` : 'Nothing on this list yet';
-  $('track').firstElementChild.style.width = (l.items.length ? done.length / l.items.length * 100 : 0) + '%';
+  const total = l.items.length, done = l.items.filter(i => i.doneAt).length, all = total > 0 && done === total;
+  $('active').replaceChildren(...l.items.map(rowFor));
+  $('clearDone').hidden = !done;
+  $('empty').hidden = total > 0 && !all;
+  $('empty').classList.toggle('all', all);
+  $('empty').lastElementChild.textContent = all ? "That's everything" : 'Add your first item below';
+  $('learn').hidden = !total || (state.learned.done && state.learned.delete);
+  $('count').textContent = total ? `${done} of ${total} done` : 'Nothing on this list yet';
+  $('track').firstElementChild.style.width = (total ? done / total * 100 : 0) + '%';
   const pop = popId && document.querySelector(`li[data-id="${CSS.escape(popId)}"]`);
   if (pop) pop.classList.add('pop');
   popId = null;
@@ -337,9 +334,25 @@ $('scroll').addEventListener('pointerdown', e => {
   const li = e.target.closest('li');
   if (!li) return;
   const grip = e.target.closest('.grip');
-  if (grip) startDrag(e, li, grip);
+  if (grip) fromGrip(e, li, grip);
   else if (!li.querySelector('[contenteditable]')) startSwipe(e, li);
 });
+
+// On the handle, moving sideways swipes the item and moving up or down drags it.
+function fromGrip(e, li, grip) {
+  touching = true;
+  const pick = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    const x = Math.abs(ev.clientX - e.clientX), y = Math.abs(ev.clientY - e.clientY);
+    const moving = ev.type === 'pointermove';
+    if (moving && y < 5 && x < 9) return;
+    for (const t of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(t, pick);
+    if (moving) return x > y ? startSwipe(e, li) : startDrag(e, li, grip);
+    touching = false;
+    if (stale) render();
+  };
+  for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, pick);
+}
 
 function startSwipe(e, li) {
   const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY, id = li.dataset.id, l = list();
@@ -359,6 +372,7 @@ function startSwipe(e, li) {
     if (dt > 0) { speed = (ev.clientX - lastX) / dt; lastX = ev.clientX; lastT = ev.timeStamp; }
     li.classList.toggle('to-done', dx < 0);
     li.classList.toggle('to-delete', dx > 0);
+    li.style.setProperty('--w', Math.abs(dx) + 'px');
     li.classList.toggle('armed', Math.abs(dx) > row.offsetWidth * 0.35);
     row.style.transform = `translateX(${dx}px)`;
   };
@@ -373,21 +387,24 @@ function startSwipe(e, li) {
     const go = ev.type === 'pointerup' && (Math.abs(dx) > row.offsetWidth * 0.35 || (Math.abs(dx) > 40 && speed * Math.sign(dx) > 0.5));
     row.classList.add('settle');
     li.classList.toggle('armed', go);
-    row.style.transform = go ? `translateX(${dx < 0 ? -100 : 100}%)` : 'translateX(0)';
+    const away = go && dx > 0; // deleting slides off; completing springs back with its tick
+    li.style.setProperty('--w', away ? '100%' : '0px');
+    row.style.transform = away ? 'translateX(100%)' : 'translateX(0)';
     const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
-      if (!go) {
+      if (!away) {
         li.classList.remove('to-done', 'to-delete');
         row.classList.remove('settle');
         row.style.transform = '';
-        if (stale) render();
+        if (go) { state.learned.done = true; toggle(id, l); }
+        else if (stale) render();
         return;
       }
       li.style.overflow = 'hidden';
       li.animate({ height: [li.offsetHeight + 'px', '0px'] }, { duration: quick ? 0 : 140, easing: 'ease-out', fill: 'forwards' });
       setTimeout(() => {
-        state.learned[dx < 0 ? 'done' : 'delete'] = true;
-        (dx < 0 ? toggle : removeItem)(id, l);
+        state.learned.delete = true;
+        removeItem(id, l);
       }, quick ? 0 : 140);
     }, quick ? 0 : 180);
   };
@@ -452,11 +469,10 @@ function startDrag(e, li, grip) {
   frame = requestAnimationFrame(tick);
 }
 
-// Puts active items in their on-screen order and leaves done items in their slots.
 function saveOrder() {
   const l = list();
-  const order = [...$('active').children].map(n => l.items.find(i => i.id === n.dataset.id)).filter(i => i && !i.doneAt);
-  l.items = l.items.map(i => (i.doneAt ? i : order.shift()));
+  const order = [...$('active').children].map(n => l.items.find(i => i.id === n.dataset.id)).filter(Boolean);
+  l.items = [...order, ...l.items.filter(i => !order.includes(i))];
   commit();
 }
 
@@ -485,7 +501,10 @@ $('clearDone').onclick = () => {
   const l = list(), before = l.items, gone = before.filter(i => i.doneAt);
   l.items = before.filter(i => !i.doneAt);
   commit();
-  toast(`Cleared ${gone.length} done`, () => { l.items.push(...gone); });
+  toast(`Cleared ${gone.length} done`, () => {
+    const now = l.items; // back in their old spots, with anything added since at the end
+    l.items = [...before.filter(i => gone.includes(i) || now.includes(i)), ...now.filter(i => !before.includes(i))];
+  });
 };
 
 /* ---------- menu ---------- */
