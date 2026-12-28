@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -193,28 +193,37 @@ $('cards').addEventListener('pointerdown', e => {
   const slot = e.target.closest('.slot');
   if (!slot || !e.isPrimary || e.button) return;
   const l = state.lists.find(x => x.id === slot.firstElementChild.dataset.id);
-  startSwipe(e, slot, { left: { run: () => askDelete(l) } });
+  startSwipe(e, slot, { left: { hold: true, run: release => askDelete(l, release) } });
 });
 
 /* ---------- deleting a list ---------- */
-let askFor = null;
-function askDelete(l) {
+// From a swipe, the card waits half open behind the sheet; release lets it ease shut again.
+let askFor = null, askRelease = null;
+function askDelete(l, release) {
   if (document.activeElement) document.activeElement.blur();
   askFor = l;
-  const n = l.items.length;
-  $('askTitle').textContent = `Delete ${l.name}?`;
+  askRelease = release;
+  const n = l.items.length, ask = $('ask'), sheet = ask.firstElementChild;
+  ask.setAttribute('aria-label', `Delete ${l.name}?`);
   $('askNote').textContent = n ? `Are you sure? This also deletes the ${n === 1 ? 'item' : n + ' items'} in it.` : 'Are you sure? This list is empty.';
   $('home').inert = $('view').inert = true;
-  $('ask').hidden = false;
-  move($('ask'), { opacity: [0, 1] }, 180);
-  move($('ask').firstElementChild, { transform: ['translateY(60px)', 'none'] }, 260);
+  [ask, sheet].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+  ask.hidden = false;
+  ask.style.pointerEvents = '';
+  move(ask, { opacity: [0, 1] }, 320);
+  move(sheet, { transform: ['translateY(calc(100% + 40px))', 'none'] }, 480);
   $('askNo').focus({ preventScroll: true });
 }
-function closeAsk() {
-  $('ask').hidden = true;
+function closeAsk(deleting) {
+  const ask = $('ask');
+  if (!askFor) return;
+  if (askRelease && !deleting) askRelease();
+  askFor = askRelease = null;
   $('view').inert = false;
   $('home').inert = !atHome;
-  askFor = null;
+  ask.style.pointerEvents = 'none';
+  move(ask.firstElementChild, { transform: ['none', 'translateY(calc(100% + 40px))'] }, 300);
+  move(ask, { opacity: [1, 0] }, 300).onfinish = () => { ask.hidden = true; useNewVersion(); };
 }
 function deleteList(l) {
   const at = state.lists.indexOf(l);
@@ -226,11 +235,20 @@ function deleteList(l) {
     toast('deleted', () => { state.lists.splice(at, 0, l); }, l.name);
   };
   if (!atHome || !card) return finish();
-  const slot = card.parentNode;
-  move(slot, { opacity: [1, 0], transform: ['none', 'translateX(-60%)'] }, 200).onfinish = finish;
+  // The card slides the rest of the way off, then the rows below close the gap.
+  const slot = card.parentNode, ms = calm.matches ? 0 : 280;
+  slot.classList.add('to-delete', 'armed');
+  card.classList.add('settle');
+  card.style.transform = 'translateX(-108%)';
+  slot.style.setProperty('--w', '100%');
+  setTimeout(() => {
+    slot.style.minHeight = 0;
+    card.style.position = 'absolute';
+    move(slot, { height: [slot.offsetHeight + 'px', '0px'], marginBottom: ['0px', '-10px'], opacity: [1, 0] }, 240).onfinish = finish;
+  }, ms);
 }
-$('askYes').onclick = () => { const l = askFor; closeAsk(); if (l) deleteList(l); };
-$('askNo').onclick = closeAsk;
+$('askYes').onclick = () => { const l = askFor; closeAsk(true); if (l) deleteList(l); };
+$('askNo').onclick = () => closeAsk();
 $('ask').onclick = e => { if (e.target === $('ask')) closeAsk(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ask').hidden) closeAsk(); });
 $('newBtn').onclick = $('firstBtn').onclick = e => createList(e.currentTarget);
@@ -505,7 +523,24 @@ function startSwipe(e, li, acts) {
     li.style.setProperty('--w', away ? '100%' : '0px');
     if (!go) li.style.setProperty('--p', 0);
     row.style.transform = away ? 'translateX(-100%)' : 'translateX(0)';
-    const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const quick = calm.matches, ms = quick ? 0 : li.classList.contains('slot') ? 320 : 180;
+    const shut = () => {
+      li.classList.remove('armed');
+      li.style.setProperty('--w', '0px');
+      li.style.setProperty('--p', 0);
+      row.style.transform = 'translateX(0)';
+      setTimeout(() => {
+        li.classList.remove('to-done', 'to-delete');
+        row.classList.remove('settle');
+        row.style.transform = '';
+      }, ms);
+    };
+    if (go && act.hold) {
+      li.style.setProperty('--w', '84px');
+      row.style.transform = 'translateX(-84px)';
+      setTimeout(() => act.run(shut), ms / 2);
+      return;
+    }
     setTimeout(() => {
       if (!away) {
         li.classList.remove('to-done', 'to-delete');
@@ -518,7 +553,7 @@ function startSwipe(e, li, acts) {
       li.style.overflow = 'hidden';
       li.animate({ height: [li.offsetHeight + 'px', '0px'] }, { duration: quick ? 0 : 140, easing: 'ease-out', fill: 'forwards' });
       setTimeout(act.run, quick ? 0 : 140);
-    }, quick ? 0 : 180);
+    }, ms);
   };
   addEventListener('pointermove', move);
   addEventListener('pointerup', end);
