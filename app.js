@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.12.3';
+const VERSION = '0.13.0';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -72,10 +72,12 @@ function load() {
 let state = load();
 const list = () => state.lists.find(l => l.id === state.current) || state.lists[0];
 
+const NOT_SAVED = "Couldn't save. Your phone may be out of storage.";
+let unsaved = false;
 function save() {
   if (DEMO) return;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (e) { toast("Couldn't save. Your phone may be out of storage."); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); unsaved = false; }
+  catch (e) { unsaved = true; toast(NOT_SAVED); }
 }
 function commit() {
   const el = document.activeElement;
@@ -112,7 +114,7 @@ function rowFor(item) {
 
 // While a finger is on a row, redraws wait so the row isn't pulled out from under it.
 let touching = false, stale = false, popId = null;
-const arriving = new Set(); // ids of items that should slide in on the next redraw
+const arriving = new Set(), glowing = new Set(); // ids of items that should slide in, or just glow, on the next redraw
 
 function render() {
   if (touching) { stale = true; return; }
@@ -144,12 +146,14 @@ function render() {
   popId = null;
   let nth = 0;
   for (const li of $('active').children) {
-    if (!arriving.has(li.dataset.id)) continue;
-    li.classList.add('fresh');
+    const id = li.dataset.id;
+    if (arriving.has(id) || glowing.has(id)) li.classList.add('fresh');
+    if (!arriving.has(id)) continue;
     li.animate({ transform: ['translateY(22px) scale(.96)', 'none'], opacity: [0, 1] },
       { duration: calm.matches ? 0 : 340, delay: calm.matches ? 0 : Math.min(nth++, 10) * 45, easing: 'cubic-bezier(.2, .9, .3, 1.15)', fill: 'backwards' });
   }
   arriving.clear();
+  glowing.clear();
   if (document.activeElement !== $('title')) $('title').value = l.name;
 }
 
@@ -209,6 +213,7 @@ function openList(id, from) {
 }
 // dragged: how far a back swipe has already moved the list, in pixels.
 function goHome(dragged = 0) {
+  if (!atHome) addTyped();
   if (document.activeElement) document.activeElement.blur();
   const id = state.current;
   atHome = true;
@@ -265,6 +270,7 @@ function saveCards() {
   const order = [...$('cards').children].map(s => state.lists.find(l => l.id === s.firstElementChild.dataset.id)).filter(Boolean);
   state.lists = [...order, ...state.lists.filter(l => !order.includes(l))];
   commit();
+  useNewVersion();
 }
 // With a keyboard, the arrow keys move the focused list.
 $('cards').addEventListener('keydown', e => {
@@ -310,25 +316,27 @@ function closeAsk(deleting) {
   move(ask, { opacity: [1, 0] }, 240).onfinish = () => { ask.hidden = true; useNewVersion(); };
 }
 function deleteList(l) {
-  const at = state.lists.indexOf(l);
+  const at = state.lists.indexOf(l), fromHome = atHome;
   if (at < 0) return;
   const card = $('cards').querySelector(`[data-id="${CSS.escape(l.id)}"]`);
-  const finish = () => {
-    state.lists.splice(state.lists.indexOf(l), 1);
-    if (atHome) commit(); else goHome();
-    toast('deleted', () => { state.lists.splice(at, 0, l); }, l.name);
-  };
-  if (!atHome || !card) return finish();
+  state.lists.splice(at, 1);
+  save(); // before any animation, so nothing can interrupt it
+  if (!fromHome) goHome();
+  toast('deleted', () => { state.lists.splice(at, 0, l); }, l.name);
+  if (!fromHome) return;
+  if (!card) return render();
   // The card slides the rest of the way off, then the rows below close the gap.
   const slot = card.parentNode, ms = calm.matches ? 0 : 300;
+  slot.inert = true;
   slot.classList.add('to-delete', 'armed');
   card.classList.add('settle');
   card.style.transform = 'translateX(-108%)';
   slot.style.setProperty('--w', '100%');
   setTimeout(() => {
+    if (!slot.isConnected) return; // something else already redrew the screen
     slot.style.minHeight = 0;
     card.style.position = 'absolute';
-    move(slot, { height: [slot.offsetHeight + 'px', '0px'], marginBottom: ['0px', '-10px'], opacity: [1, 0] }, 240).onfinish = finish;
+    move(slot, { height: [slot.offsetHeight + 'px', '0px'], marginBottom: ['0px', '-10px'], opacity: [1, 0] }, 240).onfinish = () => { if (slot.isConnected) renderHome(); };
   }, ms);
 }
 $('askYes').onclick = () => { const l = askFor; closeAsk(true); if (l) deleteList(l); };
@@ -355,6 +363,7 @@ const [toastText, undoBtn, timeLeft] = $('toast').children;
 // name, if given, is shown in bold ahead of the message: "Milk deleted".
 function toast(msg, undo, name) {
   clearTimeout(toastTimer);
+  if (unsaved) { msg = NOT_SAVED; name = ''; } // matters more than whatever was just done
   undoFn = undo;
   const bold = document.createElement('b');
   bold.textContent = name || '';
@@ -379,7 +388,8 @@ undoBtn.onclick = () => {
   if (!undo) return;
   hideToast();
   undo();
-  commit();
+  if (!atHome && !state.lists.some(l => l.id === state.current)) goHome(); // the open list is what was undone
+  else commit();
 };
 // Flick it down or sideways to dismiss it early.
 $('toast').addEventListener('pointerdown', e => {
@@ -393,23 +403,41 @@ $('toast').addEventListener('pointerdown', e => {
 const tidy = s => s.replace(/^\s*(?:[-*•◦]\s+)?(?:\[[ xX]?\]\s*)?/, '').replace(/\s+/g, ' ').trim();
 
 function addItems(text) {
-  const items = text.split(/\r?\n/).map(tidy).filter(Boolean).map(t => ({ id: uid(), text: t, doneAt: 0 }));
-  if (!items.length) return;
-  list().items.push(...items);
-  items.forEach(i => { arriving.add(i.id); remember(i.text); });
+  const names = text.split(/\r?\n/).map(tidy).filter(Boolean), all = list().items;
+  if (!names.length) return;
+  // Already on the list? Then it glows, and comes back if it was done, instead of being added twice.
+  const same = names.length === 1 ? all.filter(i => i.text.toLowerCase() === names[0].toLowerCase()) : [];
+  const twin = same.find(i => !i.doneAt) || same[0];
+  if (twin) {
+    if (twin.doneAt) { twin.doneAt = 0; remember(twin.text); }
+    glowing.add(twin.id);
+  } else names.forEach(t => {
+    const item = { id: uid(), text: t, doneAt: 0 };
+    all.push(item);
+    arriving.add(item.id);
+    remember(t);
+  });
   commit();
-  const last = $('active').lastElementChild;
+  const last = twin ? $('active').querySelector(`[data-id="${CSS.escape(twin.id)}"]`) : $('active').lastElementChild;
   // The list glides up to make room instead of jumping.
   const moved = last ? reveal(last, $('scroll'), $('chips').hidden ? 84 : 136) : 0;
-  if (moved) move($('active'), { transform: [`translateY(${Math.min(moved, 320)}px)`, 'none'] }, 300);
+  if (moved) move($('active'), { transform: [`translateY(${Math.max(-320, Math.min(moved, 320))}px)`, 'none'] }, 300);
 }
 
+let batch = null; // deletes made while the last one can still be undone are undone together
 function removeItem(id, l = list()) {
   const at = l.items.findIndex(i => i.id === id);
   if (at < 0) return;
   const [item] = l.items.splice(at, 1);
   commit();
-  toast('deleted', () => { l.items.splice(at, 0, item); arriving.add(item.id); }, item.text);
+  if (!batch || undoFn !== batch.undo || batch.l !== l) {
+    const back = [];
+    batch = { l, back, undo: () => back.reverse().forEach(put => put()) };
+  }
+  batch.back.push(() => { l.items.splice(at, 0, item); arriving.add(item.id); });
+  const n = batch.back.length;
+  if (n > 1) toast(`${n} deleted`, batch.undo);
+  else toast('deleted', batch.undo, item.text);
 }
 
 function toggle(id, l = list()) {
@@ -472,7 +500,7 @@ function openAdd() {
 }
 // Past items that fit what's typed. With nothing typed, the ones you add most.
 function suggestions() {
-  const q = tidy($('add').value).toLowerCase(), here = new Set(list().items.map(i => i.text.toLowerCase()));
+  const q = tidy($('add').value).toLowerCase(), here = new Set(list().items.filter(i => !i.doneAt).map(i => i.text.toLowerCase()));
   const starts = h => h.text.toLowerCase().startsWith(q);
   return state.history
     .filter(h => !here.has(h.text.toLowerCase()) && (q ? starts(h) || h.text.toLowerCase().includes(' ' + q) : h.n > 1))
@@ -510,8 +538,19 @@ function closeAdd() {
 }
 $('plus').onclick = openAdd;
 $('add').onblur = () => setTimeout(() => {
-  if (document.activeElement !== $('add') && !$('add').value.trim()) closeAdd(); // keeps half-typed text
+  const el = document.activeElement;
+  if (el === $('add')) return;
+  // Switching apps, or tapping another item to edit it, leaves the text waiting in the field.
+  if (tidy($('add').value) && (document.hidden || !document.hasFocus() || (el && el.isContentEditable))) return;
+  addTyped();
+  closeAdd();
 }, 50);
+// Closing the keyboard or leaving the list adds what's been typed, so nothing is lost.
+function addTyped() {
+  const text = $('add').value;
+  $('add').value = '';
+  if (tidy(text) && state.lists.some(l => l.id === state.current)) addItems(text);
+}
 $('add').onkeydown = e => { if (e.key === 'Escape') { closeAdd(); $('plus').focus(); } };
 
 let addedAt = 0;
@@ -571,6 +610,11 @@ function edit(el, id) {
     save();
   };
 }
+
+// Keeps a rename that's under way if iOS closes the app in the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+});
 
 /* ---------- taps, swipe right to complete, swipe left to delete, drag to reorder ---------- */
 let swiped = false;
@@ -930,7 +974,7 @@ $('file').onchange = async () => {
 // Switches to a downloaded version only on the home screen with nothing pending, so it never interrupts.
 let newVersion = false;
 function useNewVersion() {
-  if (newVersion && atHome && $('toast').hidden && $('ask').hidden) location.reload();
+  if (newVersion && atHome && !touching && $('toast').hidden && $('ask').hidden) location.reload();
 }
 
 /* ---------- keeping the screen on ---------- */
@@ -1037,10 +1081,14 @@ if (DEMO) {
   document.body.append(s);
 } else if ('serviceWorker' in navigator) {
   const sw = navigator.serviceWorker;
-  const updating = !!sw.controller;
-  sw.addEventListener('controllerchange', () => { newVersion = updating; useNewVersion(); });
+  let running = !!sw.controller; // the first one is just the offline copy arriving
+  sw.addEventListener('controllerchange', () => { newVersion = running; running = true; useNewVersion(); });
   sw.register('sw.js').then(reg => {
     // iOS often resumes the app instead of reopening it, so look for updates on return too.
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      useNewVersion();
+      reg.update().catch(() => {});
+    });
   }).catch(() => {});
 }

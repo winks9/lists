@@ -1,1 +1,5 @@
 .DS_Store
+tests/out/
+tests/venv/
+tests/browsers/
+__pycache__/
