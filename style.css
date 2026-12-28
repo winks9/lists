@@ -72,7 +72,9 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 #firstBtn svg { width: 48px; height: 48px; }
 #first p { font-size: 22px; font-weight: 700; margin-top: 20px; }
 #restore { height: 48px; padding: 0 16px; font-size: 16px; color: #b4beb9; }
-@media (display-mode: standalone) { html, body, #app { height: 100vh; } }
+/* Only the pinned app may be full-screen tall. A taller page gives iOS something to scroll when the keyboard opens. */
+@media (display-mode: standalone) { #app { height: 100vh; } }
+body { position: fixed; inset: 0; width: 100%; }
 
 /* Header: the list's color */
 header { flex: none; touch-action: none; color: #fff; padding-top: env(safe-area-inset-top); }
@@ -217,6 +219,7 @@ footer { touch-action: none; position: absolute; z-index: 5; inset: auto 0 0; ba
 #menu { position: absolute; z-index: 11; right: 12px; top: calc(env(safe-area-inset-top) + 70px); width: 272px; background: color-mix(in srgb, var(--solid) 94%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 16px 50px rgb(0 0 0 / .5); overflow: hidden; }
 #menu > button { display: block; width: 100%; min-height: 50px; padding: 0 18px; text-align: left; border-top: 1px solid var(--line); }
 #menu > button:disabled { opacity: .4; }
+#version { padding: 10px 18px 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
 #menu .danger { color: #ffb0a5; font-weight: 600; }
 #swatches { display: flex; justify-content: space-between; padding: 16px 18px; }
 #swatches button { width: 40px; height: 44px; border-radius: 22px; border: 2px solid var(--edge); height: 32px; width: 32px; border-radius: 50%; }

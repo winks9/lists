@@ -1,4 +1,5 @@
 'use strict';
+const VERSION = '0.8.3';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -171,7 +172,7 @@ function goHome(dragged = 0) {
     : card
     ? move($('view'), { clipPath: ['inset(0px 0px 0px 0px round 0px)', cutout(card)], opacity: [1, 1, 0] }, 320)
     : move($('view'), { transform: ['none', 'translateY(40%) scale(.9)'], opacity: [1, 0] }, 260);
-  out.onfinish = () => { if (atHome) $('view').hidden = true; $('view').classList.remove('sliding'); };
+  out.onfinish = () => { if (atHome) $('view').hidden = true; $('view').classList.remove('sliding'); useNewVersion(); };
 }
 function createList(from) {
   const l = newList('New list', nextColor());
@@ -259,7 +260,7 @@ function hideToast() {
   clearTimeout(toastTimer);
   undoFn = null;
   // A newer message cancels this animation, so it never hides the wrong one.
-  move($('toast'), { transform: ['none', 'translateY(16px) scale(.96)'], opacity: [1, 0] }, 180).onfinish = () => { $('toast').hidden = true; };
+  move($('toast'), { transform: ['none', 'translateY(16px) scale(.96)'], opacity: [1, 0] }, 180).onfinish = () => { $('toast').hidden = true; useNewVersion(); };
 }
 undoBtn.onmousedown = e => e.preventDefault(); // keeps the keyboard, and so the layout, where it is
 undoBtn.onclick = () => {
@@ -683,6 +684,13 @@ $('file').onchange = async () => {
   });
 };
 
+/* ---------- updates ---------- */
+// Switches to a downloaded version only on the home screen with nothing pending, so it never interrupts.
+let newVersion = false;
+function useNewVersion() {
+  if (newVersion && atHome && $('toast').hidden && $('ask').hidden) location.reload();
+}
+
 /* ---------- phone behaviour ---------- */
 // iOS slides the whole page up when the keyboard would cover the focused field. To keep the header
 // still, the app shrinks to the space above the keyboard first, so nothing needs to slide.
@@ -746,9 +754,13 @@ $('hint').hidden = !(iPhone && !navigator.standalone);
 
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+$('version').textContent = 'Version ' + VERSION;
 if ('serviceWorker' in navigator) {
-  // Shows a new version right away if you're on the home screen, otherwise next time you open the app.
-  const updating = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && atHome) location.reload(); });
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const sw = navigator.serviceWorker;
+  const updating = !!sw.controller;
+  sw.addEventListener('controllerchange', () => { newVersion = updating; useNewVersion(); });
+  sw.register('sw.js').then(reg => {
+    // iOS often resumes the app instead of reopening it, so look for updates on return too.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
 }
