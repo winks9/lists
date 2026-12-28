@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -29,22 +29,38 @@ function cleanLists(raw) {
   }));
 }
 
-// What you've added before, for suggestions: [{ text, n: times added, t: last time }]
+// "Eggs x2" and "2x eggs" are still eggs.
+const base = text => text.replace(/^\d+\s*[x×]\s+(?=\S)/i, '').replace(/(\S)\s+(?:[x×]\s*\d+|\d+\s*[x×])$/i, '$1');
+const key = text => base(text).toLowerCase();
+
+// What you've added before, for suggestions: [{ text, n: times added, t: last time, in: { list id: times } }]
 function cleanHistory(raw, lists) {
-  if (Array.isArray(raw)) return raw.filter(h => h && typeof h.text === 'string' && h.text).map(h => ({ text: h.text, n: Number(h.n) || 1, t: Number(h.t) || 0 }));
-  const out = [];
-  lists.forEach(l => l.items.forEach(i => remember(i.text, out)));
+  const out = [], ids = new Set(lists.map(l => l.id));
+  if (!Array.isArray(raw)) {
+    lists.forEach(l => l.items.forEach(i => remember(i.text, l.id, out)));
+    return out;
+  }
+  for (const h of raw) {
+    if (!h || typeof h.text !== 'string' || !h.text) continue;
+    const used = h.in && typeof h.in === 'object'
+      ? Object.fromEntries(Object.entries(h.in).filter(([id, n]) => ids.has(id) && Number(n) > 0))
+      : Object.fromEntries(lists.filter(l => l.items.some(i => key(i.text) === key(h.text))).map(l => [l.id, 1]));
+    const same = out.find(o => key(o.text) === key(h.text));
+    if (same) { same.n += Number(h.n) || 1; Object.assign(same.in, used); }
+    else out.push({ text: base(h.text), n: Number(h.n) || 1, t: Number(h.t) || 0, in: used });
+  }
   return out;
 }
-function remember(text, log = state.history) {
-  const at = log.findIndex(h => h.text.toLowerCase() === text.toLowerCase());
-  const old = at < 0 ? { n: 0 } : log.splice(at, 1)[0];
-  log.unshift({ text, n: old.n + 1, t: Date.now() });
+function remember(text, id, log = state.history) {
+  const at = log.findIndex(h => key(h.text) === key(text));
+  const old = at < 0 ? { n: 0 } : log.splice(at, 1)[0], used = { ...old.in };
+  used[id] = (used[id] || 0) + 1;
+  log.unshift({ text: base(text), n: old.n + 1, t: Date.now(), in: used });
   log.length = Math.min(log.length, 300); // newest first, so the oldest fall off
 }
 // A renamed item was probably a typo, so don't suggest the old spelling unless it's been used before.
 function forget(text) {
-  const at = state.history.findIndex(h => h.text.toLowerCase() === text.toLowerCase());
+  const at = state.history.findIndex(h => key(h.text) === key(text));
   if (at >= 0 && --state.history[at].n < 1) state.history.splice(at, 1);
 }
 
@@ -63,7 +79,7 @@ function load() {
     raw = localStorage.getItem(KEY);
     const data = JSON.parse(raw);
     const lists = cleanLists(data);
-    if (lists) return { lists, current: data.current, learned: { ...data.learned }, history: cleanHistory(data.history, lists) };
+    if (lists) return { lists, current: data.current, learned: { ...data.learned }, open: data.open === true, seen: Number(data.seen) || 0, history: cleanHistory(data.history, lists) };
   } catch (e) { /* fall through to a fresh start */ }
   if (raw) try { localStorage.setItem(KEY + '-unreadable', raw); } catch (e) {}
   return { lists: [], current: null, learned: {}, history: [] };
@@ -76,6 +92,8 @@ const NOT_SAVED = "Couldn't save. Your phone may be out of storage.";
 let unsaved = false;
 function save() {
   if (DEMO) return;
+  state.open = !atHome;
+  state.seen = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); unsaved = false; }
   catch (e) { unsaved = true; toast(NOT_SAVED); }
 }
@@ -129,7 +147,7 @@ function render() {
   $('active').replaceChildren(...l.items.map(rowFor));
   $('clearDone').hidden = !done;
   $('clearDone').lastElementChild.textContent = `Clear ${done} done`;
-  $('empty').hidden = !all;
+  $('empty').hidden = $('again').hidden = !all;
   $('view').classList.toggle('is-empty', !total);
   $('learn').hidden = !total || (state.learned.right && state.learned.left);
   $('count').hidden = $('track').hidden = !total;
@@ -167,6 +185,7 @@ function renderHome() {
     const name = document.createElement('b'), note = document.createElement('span');
     name.textContent = l.name;
     note.textContent = total ? `${done}/${total}` : 'Empty';
+    note.classList.toggle('none', !total);
     b.append(name, note);
     if (total) b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle class="arc" cx="14" cy="14" r="12" pathLength="100" stroke-dasharray="${done / total * 100} 100"/><path d="M9 14.5l3.4 3.4L19 11"/></svg>`);
     if (state.lists.length > 1) b.insertAdjacentHTML('beforeend', `<i class="grip">${GRIP}</i>`);
@@ -208,7 +227,7 @@ function openList(id, from) {
   commit();
   stayAwake();
   $('scroll').scrollTop = 0;
-  move($('view'), { clipPath: [cutout(from), 'inset(0px 0px 0px 0px round 0px)'] }, 380);
+  move($('view'), { clipPath: [cutout(from), 'inset(0px 0px 0px 0px round 0px)'] }, 380).onfinish = () => { $('first').hidden = !!state.lists.length; }; // rests the welcome bag
   move($('content'), { opacity: [0, 0, 1] }, 380);
 }
 // dragged: how far a back swipe has already moved the list, in pixels.
@@ -406,16 +425,18 @@ function addItems(text) {
   const names = text.split(/\r?\n/).map(tidy).filter(Boolean), all = list().items;
   if (!names.length) return;
   // Already on the list? Then it glows, and comes back if it was done, instead of being added twice.
-  const same = names.length === 1 ? all.filter(i => i.text.toLowerCase() === names[0].toLowerCase()) : [];
+  const same = names.length === 1 ? all.filter(i => key(i.text) === key(names[0])) : [];
   const twin = same.find(i => !i.doneAt) || same[0];
   if (twin) {
-    if (twin.doneAt) { twin.doneAt = 0; remember(twin.text); }
+    // A new amount replaces the old one. Leaving it out keeps the amount on an item that's still waiting.
+    if (twin.text.toLowerCase() !== names[0].toLowerCase() && (twin.doneAt || base(names[0]) !== names[0])) twin.text = names[0];
+    if (twin.doneAt) { twin.doneAt = 0; remember(twin.text, list().id); }
     glowing.add(twin.id);
   } else names.forEach(t => {
     const item = { id: uid(), text: t, doneAt: 0 };
     all.push(item);
     arriving.add(item.id);
-    remember(t);
+    remember(t, list().id);
   });
   commit();
   const last = twin ? $('active').querySelector(`[data-id="${CSS.escape(twin.id)}"]`) : $('active').lastElementChild;
@@ -500,11 +521,12 @@ function openAdd() {
 }
 // Past items that fit what's typed. With nothing typed, the ones you add most.
 function suggestions() {
-  const q = tidy($('add').value).toLowerCase(), here = new Set(list().items.filter(i => !i.doneAt).map(i => i.text.toLowerCase()));
+  const q = tidy($('add').value).toLowerCase(), here = new Set(list().items.filter(i => !i.doneAt).map(i => key(i.text)));
+  const mine = h => !!(h.in && h.in[list().id]); // this list's own items come first
   const starts = h => h.text.toLowerCase().startsWith(q);
   return state.history
-    .filter(h => !here.has(h.text.toLowerCase()) && (q ? starts(h) || h.text.toLowerCase().includes(' ' + q) : h.n > 1))
-    .sort((a, b) => starts(b) - starts(a) || b.n - a.n || b.t - a.t)
+    .filter(h => !here.has(key(h.text)) && (q ? starts(h) || h.text.toLowerCase().includes(' ' + q) : h.n > 1))
+    .sort((a, b) => starts(b) - starts(a) || mine(b) - mine(a) || b.n - a.n || b.t - a.t)
     .slice(0, 8);
 }
 function showChips() {
@@ -603,7 +625,7 @@ function edit(el, id) {
     if (!item) return;
     const text = el.textContent.replace(/\s+/g, ' ').trim();
     if (!text) { if (l === list()) removeItem(id); return; }
-    if (text !== item.text) { forget(item.text); remember(text); }
+    if (key(text) !== key(item.text)) { forget(item.text); remember(text, l.id); }
     item.text = text;
     el.textContent = text;
     el.parentNode.querySelector('.check').setAttribute('aria-label', text);
@@ -613,7 +635,9 @@ function edit(el, id) {
 
 // Keeps a rename that's under way if iOS closes the app in the background.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+  if (!document.hidden) return;
+  if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+  if (!atHome) save(); // notes the time, for coming back to the same list
 });
 
 /* ---------- taps, swipe right to complete, swipe left to delete, drag to reorder ---------- */
@@ -799,6 +823,7 @@ function startDrag(e, li, grip, box, done) {
   if (!li.isConnected) return;
   touching = true;
   const ul = li.parentNode;
+  li.getAnimations().forEach(a => a.cancel()); // caught while still landing
   swiped = true; // so letting go doesn't also count as a tap
   let y = e.clientY, shift = 0, frame;
   const grab = y - li.getBoundingClientRect().top;
@@ -806,6 +831,13 @@ function startDrag(e, li, grip, box, done) {
   ul.classList.add('dragging');
   li.classList.add('drag');
 
+  // Swaps a neighbour past the dragged row, then lets it glide from where it was.
+  const slide = (n, swap) => {
+    const from = n.offsetTop + new DOMMatrix(getComputedStyle(n).transform).m42;
+    n.getAnimations().forEach(a => a.cancel());
+    swap();
+    move(n, { transform: [`translateY(${from - n.offsetTop}px)`, 'none'] }, 220);
+  };
   // Neighbours move around the dragged row, so it never leaves the page mid-drag.
   const place = () => {
     const home = () => li.getBoundingClientRect().top - shift;
@@ -814,9 +846,10 @@ function startDrag(e, li, grip, box, done) {
     for (;;) {
       const mid = y - grab + li.offsetHeight / 2;
       const prev = li.previousElementSibling, next = li.nextElementSibling;
-      const centre = n => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
-      if (prev && mid < centre(prev)) li.after(prev);
-      else if (next && mid > centre(next)) li.before(next);
+      // Measured from the layout, because neighbours may still be sliding.
+      const centre = n => home() + n.offsetTop - li.offsetTop + n.offsetHeight / 2;
+      if (prev && mid < centre(prev)) slide(prev, () => li.after(prev));
+      else if (next && mid > centre(next)) slide(next, () => li.before(next));
       else break;
       apply();
     }
@@ -833,18 +866,24 @@ function startDrag(e, li, grip, box, done) {
     }
     frame = requestAnimationFrame(tick);
   };
-  const move = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
+  const follow = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
   const end = ev => {
     if (ev.pointerId !== e.pointerId) return;
     cancelAnimationFrame(frame);
-    removeEventListener('pointermove', move);
+    removeEventListener('pointermove', follow);
     removeEventListener('pointerup', end);
     removeEventListener('pointercancel', end);
     ul.classList.remove('dragging');
     touching = false;
-    done();
+    done(); // saved first, then the row settles into place
+    const id = li.dataset.id || li.firstElementChild.dataset.id, now = ul.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (!now) return;
+    const row = now.closest('li, .slot');
+    ul.classList.add('landing');
+    row.classList.add('land');
+    move(row, { transform: [`translateY(${shift}px)`, 'none'] }, 240).onfinish = () => { ul.classList.remove('landing'); row.classList.remove('land'); };
   };
-  addEventListener('pointermove', move);
+  addEventListener('pointermove', follow);
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
   frame = requestAnimationFrame(tick);
@@ -905,9 +944,21 @@ $('clearDone').onclick = () => {
 };
 
 /* ---------- menu ---------- */
+let menuOpen = false;
 function menu(open) {
-  $('menu').hidden = $('backdrop').hidden = !open;
-  if (open) move($('menu'), { transform: ['scale(.86) translateY(-8px)', 'none'], opacity: [0, 1] }, 240);
+  if (open === menuOpen) return;
+  menuOpen = open;
+  const m = $('menu');
+  $('backdrop').hidden = !open;
+  $('menuBtn').setAttribute('aria-expanded', String(open));
+  m.getAnimations().forEach(a => a.cancel());
+  m.inert = !open;
+  if (!open) {
+    move(m, { transform: ['none', 'scale(.92) translateY(-6px)'], opacity: [1, 0] }, 150).onfinish = () => { m.hidden = true; };
+    return;
+  }
+  m.hidden = false;
+  move(m, { transform: ['scale(.86) translateY(-8px)', 'none'], opacity: [0, 1] }, 240);
   $('swatches').replaceChildren(...COLORS.map(([name, hex], i) => {
     const b = document.createElement('button');
     b.dataset.color = i;
@@ -916,12 +967,11 @@ function menu(open) {
     b.setAttribute('aria-pressed', String(list().color === i));
     return b;
   }));
-  $('menuBtn').setAttribute('aria-expanded', String(open));
-  if (open) $('menu').querySelector('[data-act=uncheck]').disabled = !list().items.some(i => i.doneAt);
+  m.querySelector('[data-act=uncheck]').disabled = !list().items.some(i => i.doneAt);
 }
-$('menuBtn').onclick = () => menu($('menu').hidden);
+$('menuBtn').onclick = () => menu(!menuOpen);
 $('backdrop').onclick = () => menu(false);
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('menuBtn').focus(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { menu(false); $('menuBtn').focus(); } });
 
 const actions = {
   uncheck() {
@@ -954,6 +1004,7 @@ $('menu').onclick = e => {
   if (b.dataset.color) { list().color = Number(b.dataset.color); return commit(); }
   actions[b.dataset.act]();
 };
+$('again').onclick = () => { actions.uncheck(); $('scroll').scrollTop = 0; };
 $('file').onchange = async () => {
   const file = $('file').files[0];
   $('file').value = '';
@@ -962,13 +1013,15 @@ $('file').onchange = async () => {
   try { added = cleanLists(JSON.parse(await file.text())); } catch (e) {}
   if (!added || !added.length) return toast("That file isn't a Tote backup.");
   // Import adds to what's here and never overwrites it.
-  added.forEach(l => { l.id = uid(); l.items.forEach(i => { i.id = uid(); remember(i.text); }); });
+  added.forEach(l => { l.id = uid(); l.items.forEach(i => { i.id = uid(); remember(i.text, l.id); }); });
   state.lists.push(...added);
   if (atHome) commit(); else goHome();
   toast(`Imported ${added.length} ${added.length === 1 ? 'list' : 'lists'}`, () => {
     state.lists = state.lists.filter(l => !added.includes(l));
   });
 };
+
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS shows pressed buttons only if someone listens
 
 /* ---------- updates ---------- */
 // Switches to a downloaded version only on the home screen with nothing pending, so it never interrupts.
@@ -1071,7 +1124,15 @@ document.documentElement.classList.toggle('ios-bar', /iPhone|iPod/.test(navigato
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 $('hint').hidden = !(iPhone && !navigator.standalone) || DEMO;
 
+// If iOS closed the app while a list was in use, pick up where you were.
+const RETURN_TIME = 3 * 3600000;
+if (!DEMO && state.open && Date.now() - state.seen < RETURN_TIME && state.lists.some(l => l.id === state.current)) {
+  atHome = false;
+  $('view').hidden = false;
+  $('home').inert = true;
+}
 render();
+stayAwake();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 $('version').textContent = 'v' + VERSION;
 if (DEMO) {

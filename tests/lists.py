@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.locator('#chips button',has_text=re.compile('^Milk$')).click()
     ok('chip adds in one tap, stays ready',act()==['Milk'] and pg.locator('#add').input_value()=='' and pg.evaluate("document.activeElement.id")=='add',act())
     pg.keyboard.type('bre'); ok('typo forgotten after rename',chips()==['Brea d'.replace(' ','')] or chips()==['Bread'],chips()); pg.locator('#add').fill(''); put('eggs'); home()
-    new('Week 3'); ok('usuals offered before typing',set(x.lower() for x in chips())=={'milk','eggs'},chips()); pg.reload(); pg.locator('#cards button').nth(2).click(); pg.wait_for_timeout(450); pg.locator('#plus').click(); ok('suggestions survive restart',len(chips())==2,chips())
+    new('Week 3'); ok('usuals offered before typing',set(x.lower() for x in chips())=={'milk','eggs'},chips()); home(); pg.reload(); pg.locator('#cards button').nth(2).click(); pg.wait_for_timeout(450); pg.locator('#plus').click(); ok('suggestions survive restart',len(chips())==2,chips())
     pg.keyboard.type('<b>x</b>'); pg.keyboard.press('Enter'); ok('text is never treated as code',act()==['<b>x</b>'] and pg.locator('#active b').count()==0)
     put('Rice','Beans','Limes','Coffee'); pg.wait_for_timeout(500); f=pg.locator('footer').bounding_box(); q=pg.locator('#active li').last.bounding_box(); ok('new item clears the chips',q['y']+q['height']<=f['y']+1,(q,f))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(1100); pg.locator('#active .check').nth(1).click(); pg.wait_for_timeout(230); pg.wait_for_timeout(1)

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="0.13.0">
+<meta name="version" content="0.14.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tote</title>
 <script>
@@ -80,9 +80,12 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
   <main id="scroll"><div id="content">
     <ul id="active" aria-label="Items"></ul>
     <p id="learn" hidden>Swipe right for done, left to delete.</p>
-    <button id="clearDone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500l4 4L16.500 8M12.500 15.500l1 1L22 8"/></svg><span></span></button>
     <div id="empty" hidden>
       <p>That's everything</p>
+    </div>
+    <div class="ends">
+      <button id="clearDone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.500l4 4L16.500 8M12.500 15.500l1 1L22 8"/></svg><span></span></button>
+      <button id="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4.500v4h4"/></svg>Use again</button>
     </div>
   </div></main>
 

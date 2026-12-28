@@ -1,4 +1,4 @@
-/* Tote 0.13.0 */
+/* Tote 0.14.0 */
 :root {
   color-scheme: dark;
   --c: #12704a; /* the current list's color, set by app.js; everything below is mixed from it */
@@ -6,7 +6,7 @@
   --glow: color-mix(in srgb, var(--c) 82%, #fff);
   --solid: color-mix(in srgb, var(--c) 30%, #191d1b);
   --edge: rgb(255 255 255 / .15); --shine: rgb(255 255 255 / .26); --line: rgb(255 255 255 / .1);
-  --ink: #fff; --muted: rgb(255 255 255 / .76); --wait: rgb(255 255 255 / .5);
+  --ink: #fff; --muted: rgb(255 255 255 / .76); --wait: rgb(255 255 255 / .65);
   --tick: #74f2b4; --go: #17955a; --back: rgb(255 255 255 / .3); --danger: #d63c2e;
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -49,7 +49,7 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 #cards { display: grid; gap: 10px; }
 #cards button {
   display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 16px 10px 20px; border-radius: 20px; text-align: left;
-  background: radial-gradient(75% 190% at 0 40%, color-mix(in srgb, var(--card) 72%, transparent), transparent), linear-gradient(160deg, #262c29, #171b19);
+  background: radial-gradient(75% 190% at 0 40%, color-mix(in srgb, var(--card) var(--wash, 72%), transparent), transparent), linear-gradient(160deg, #262c29, #171b19);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), inset 0 1px 0 rgb(255 255 255 / .2); -webkit-touch-callout: none; will-change: transform;
 }
 #newBtn:active, #firstBtn:active { transform: scale(.97); }
@@ -61,7 +61,11 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 #cards path { stroke-linejoin: round; opacity: .55; }
 #cards .full circle { fill: var(--lit); }
 #cards .full > svg path { stroke: #10201a; opacity: 1; stroke-width: 3; }
-#cards .full b, #cards .full span { opacity: .62; } /* finished lists step back */
+#cards .full { --wash: 40%; } /* finished lists step back */
+#cards .full b, #cards .full span { opacity: .62; }
+#cards .full > svg { opacity: .8; }
+#cards .none { color: var(--muted); font-weight: 500; }
+#cards:not(.dragging) button:active { filter: brightness(1.22); }
 #cards .grip { width: 44px; margin: -10px -14px -10px -8px; align-self: stretch; color: rgb(255 255 255 / .4); }
 #cards .grip svg { width: 20px; height: 20px; stroke-width: 2; }
 #cards.dragging .slot { transition: opacity .2s; }
@@ -118,29 +122,33 @@ header :focus-visible { outline-color: #fff; }
 #track { margin-left: -28px; height: 6px; margin-top: 12px; border-radius: 3px; background: rgb(255 255 255 / .16); overflow: hidden; }
 #track i { display: block; height: 100%; width: 0; border-radius: 3px; background: color-mix(in srgb, var(--c) 45%, #fff); transition: width .4s cubic-bezier(.2, .8, .2, 1); }
 
+#homeBtn:active, #menuBtn:active, #restore:active { opacity: .5; }
+
 /* Slim header */
 .bar, .head, #count, #track, #title, #mini { transition: .26s cubic-bezier(.3, .8, .2, 1); transition-property: padding, margin, height, opacity, transform; }
 #title { transform-origin: 0 50%; }
 #count { height: 24px; overflow: hidden; white-space: nowrap; }
 #mini { flex: none; width: 0; display: flex; justify-content: flex-end; pointer-events: none; white-space: nowrap; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0; }
 .slim .bar { padding-top: 4px; }
-.slim #title { transform: scale(.66); }
+.slim #title { transform: scale(.66); width: 151.5%; } /* 1 / .66, so shrunken names still use the whole line */
 .slim #count { height: 0; margin-top: 0; opacity: 0; }
 .slim #track { margin-top: 2px; }
 .slim .head { padding-bottom: 8px; }
-.slim #mini { opacity: 1; }
+.slim #mini { width: auto; padding-left: 10px; opacity: 1; }
 
 /* Items sit on glass over the list's color */
 #scroll {
   flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
-  padding: 10px 14px calc(env(safe-area-inset-bottom) + 146px); scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 146px); scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
   -webkit-mask-image: linear-gradient(transparent, #000 10px); mask-image: linear-gradient(transparent, #000 10px);
 }
 #hint { margin: 0 0 14px; padding: 12px 16px; border-radius: 16px; background: rgb(255 255 255 / .09); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); font-size: 15px; }
 #hint a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
 ul { list-style: none; padding: 0; }
-#active:not(:empty) { border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, rgb(255 255 255 / .15), rgb(255 255 255 / .06) 38%, rgb(255 255 255 / .04)), color-mix(in srgb, var(--c) 20%, transparent); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 14px 34px -14px rgb(0 0 0 / .5); }
-#active.dragging { overflow: visible; }
+#active:not(:empty) { border-radius: 20px; overflow: hidden; background: linear-gradient(160deg, rgb(255 255 255 / .15), rgb(255 255 255 / .06) 38%, rgb(255 255 255 / .04)), color-mix(in srgb, var(--c) 20%, transparent); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 14px 34px -14px rgb(0 0 0 / .5); }
+#active.dragging, #active.landing { overflow: visible; }
+.land { z-index: 5; }
+.land .row { background: var(--solid); border-radius: 16px; }
 li { position: relative; }
 .row { position: relative; z-index: 1; display: flex; align-items: stretch; min-height: 56px; touch-action: pan-y; }
 .row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: rgb(255 255 255 / .16); }
@@ -150,7 +158,7 @@ li:last-child .row::after { opacity: 0; }
 /* What a swipe uncovers. --w is the gap's width and --p runs from 0 to 1 as the swipe nears its trigger point:
    the color and icon build up with it, then snap to full strength once letting go will count. */
 .to-done { --act: var(--go); }
-.is-done.to-done { --act: #8d9691; }
+.is-done.to-done { --act: #5a6560; }
 .to-delete { --act: var(--danger); }
 .to-done::after, .to-delete::after {
   content: ""; position: absolute; top: 0; bottom: 0; width: var(--w);
@@ -174,8 +182,8 @@ li:last-child .row::after { opacity: 0; }
 .pop.is-done .row { animation: sheen .6s ease-out; }
 @keyframes sheen { from { background: rgb(40 190 120 / .5); } }
 .to-done::before { left: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
-.is-done.to-done::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6L4.500 10.500L9 15M5 10.500h9a4.500 4.500 0 0 1 0 9h-3'/%3E%3C/svg%3E"); }
-.to-delete::before { right: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.500 5.500H9.300L3 12l6.300 6.500h10.200a1.500 1.500 0 0 0 1.500-1.500V7a1.500 1.500 0 0 0-1.500-1.500zM10.800 9.300l5.400 5.400M16.200 9.300l-5.400 5.400'/%3E%3C/svg%3E"); }
+.is-done.to-done::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6L4.500 10.500L9 15M5 10.500h9a4.500 4.500 0 0 1 0 9h-3'/%3E%3C/svg%3E"); }
+.to-delete::before { right: 20px; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.500 5.500H9.300L3 12l6.300 6.500h10.200a1.500 1.500 0 0 0 1.500-1.500V7a1.500 1.500 0 0 0-1.500-1.500zM10.800 9.300l5.400 5.400M16.200 9.300l-5.400 5.400'/%3E%3C/svg%3E"); }
 
 /* Status mark: gray dot while waiting, green tick when done */
 .check { flex: none; width: 48px; display: grid; place-items: center; }
@@ -206,10 +214,11 @@ li:last-child .row::after { opacity: 0; }
 .drag .row::after { opacity: 0; }
 
 #learn { padding: 14px 6px 6px 48px; font-size: 15px; color: var(--muted); }
-#empty { padding: 36px 20px 20px; text-align: center; font-size: 20px; font-weight: 600; }
-#clearDone { display: flex; align-items: center; gap: 8px; height: 44px; margin: 16px auto 0; padding: 0 20px 0 15px; border-radius: 22px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; background: linear-gradient(160deg, rgb(255 255 255 / .16), rgb(255 255 255 / .06)); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine); transition: transform .15s; }
-#clearDone:active { transform: scale(.96); }
-#clearDone svg { width: 22px; height: 22px; fill: none; stroke: var(--tick); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#empty { padding: 26px 20px 2px; text-align: center; font-size: 20px; font-weight: 600; }
+.ends { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 16px; }
+.ends button { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 15px; border-radius: 22px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; background: linear-gradient(160deg, rgb(255 255 255 / .16), rgb(255 255 255 / .06)); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine); transition: transform .15s; }
+.ends button:active { transform: scale(.96); }
+.ends svg { width: 22px; height: 22px; fill: none; stroke: var(--tick); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* All done */
 #cheer { position: absolute; z-index: 7; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 92px); width: 0; height: 0; pointer-events: none; }
@@ -222,7 +231,7 @@ li:last-child .row::after { opacity: 0; }
   width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff;
   background: linear-gradient(140deg, color-mix(in srgb, var(--c) 88%, #fff), color-mix(in srgb, var(--c) 72%, #000));
   box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 8px 30px -4px var(--c), 0 6px 20px rgb(0 0 0 / .45);
-  transition: bottom .35s cubic-bezier(.3, .8, .2, 1), width .35s, height .35s, transform .15s;
+  transition: bottom .35s cubic-bezier(.3, .8, .2, 1), width .35s cubic-bezier(.3, .8, .2, 1), height .35s cubic-bezier(.3, .8, .2, 1), transform .15s;
 }
 #plus:active { transform: scale(.94); }
 #plus svg { width: 42%; height: 42%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
@@ -261,7 +270,7 @@ footer { touch-action: none; position: absolute; z-index: 5; inset: auto 0 0; ba
 /* Undo pill */
 #toast {
   position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 96px); margin: 0 auto;
-  width: max-content; max-width: calc(100% - 28px); min-height: 52px; padding: 6px 6px 6px 20px; border-radius: 26px; overflow: hidden;
+  width: max-content; max-width: calc(100% - 28px); min-height: 52px; padding: 6px 6px 6px 20px; border-radius: 28px; overflow: hidden;
   display: flex; align-items: center; gap: 16px; font-size: 16px; color: #fff; touch-action: none;
   background: linear-gradient(160deg, rgb(255 255 255 / .16), rgb(255 255 255 / .05) 60%), rgb(28 33 31 / .86);
   -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
@@ -310,7 +319,7 @@ footer { touch-action: none; position: absolute; z-index: 5; inset: auto 0 0; ba
 /* Menu */
 #backdrop { position: absolute; inset: 0; z-index: 10; }
 #menu { position: absolute; z-index: 11; right: 12px; top: calc(env(safe-area-inset-top) + 70px); width: 276px; padding: 6px; transform-origin: 92% 0; border-radius: 26px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 34%, #2b312e), color-mix(in srgb, var(--c) 12%, #1a1e1c)); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 var(--shine), 0 20px 60px rgb(0 0 0 / .65); }
-#menu > button { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 16px; text-align: left; font-size: 17px; font-weight: 500; }
+#menu > button { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 20px; text-align: left; font-size: 17px; font-weight: 500; }
 #menu > button:active { background: rgb(255 255 255 / .12); }
 #menu > button:disabled { opacity: .4; }
 #menu svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
@@ -320,6 +329,16 @@ footer { touch-action: none; position: absolute; z-index: 5; inset: auto 0 0; ba
 #swatches button { border: 2px solid var(--edge); height: 32px; width: 32px; border-radius: 50%; }
 #swatches { align-items: center; }
 #swatches button[aria-pressed=true] { border-color: transparent; box-shadow: 0 0 0 3px #fff; }
+#swatches button { position: relative; transition: transform .15s; }
+#swatches button:active { transform: scale(.88); }
+#swatches button::before { content: ""; position: absolute; inset: -8px -6px; } /* easier to hit */
+
+/* Names follow the iPhone's Text Size setting, never smaller than the design */
+@supports (font: -apple-system-body) {
+  html { font: -apple-system-body; }
+  .text, #add { font-size: clamp(18px, 1.0588rem, 30px); }
+  #cards b { font-size: clamp(20px, 1.1765rem, 32px); }
+}
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
 
 /* On a computer: the app in a phone-sized frame */
