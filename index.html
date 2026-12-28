@@ -97,9 +97,11 @@
     <div tabindex="-1">
       <svg id="peek" viewBox="60 60 392 404" aria-hidden="true">
         <defs><linearGradient id="bag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fe0a0"/><stop offset="1" stop-color="#f4cf4a"/></linearGradient></defs>
-        <path d="M178 214v-44a78 78 0 0 1 156 0v44" fill="none" stroke="#e9b93f" stroke-width="26" stroke-linecap="round"/>
-        <path d="M128 196h256a26 26 0 0 1 26 23l19 176a44 44 0 0 1-44 49H127a44 44 0 0 1-44-49l19-176a26 26 0 0 1 26-23z" fill="url(#bag)"/>
-        <g fill="none" stroke="#10231a" stroke-linecap="round"><path d="M160 246l32-12M352 246l-32-12" stroke-width="13"/><path class="eyes" d="M184 278v16M328 278v16" stroke-width="32"/></g>
+        <g class="body">
+          <path class="handle" d="M178 214v-44a78 78 0 0 1 156 0v44" fill="none" stroke="#e9b93f" stroke-width="26" stroke-linecap="round"/>
+          <path d="M128 196h256a26 26 0 0 1 26 23l19 176a44 44 0 0 1-44 49H127a44 44 0 0 1-44-49l19-176a26 26 0 0 1 26-23z" fill="url(#bag)"/>
+          <g class="look" fill="none" stroke="#10231a" stroke-linecap="round"><path class="brows" d="M160 246l32-12M352 246l-32-12" stroke-width="13"/><path class="eyes" d="M184 278v16M328 278v16" stroke-width="32"/></g>
+        </g>
       </svg>
       <div class="card">
         <p>Are you sure?</p>
