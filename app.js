@@ -94,9 +94,8 @@ function render() {
   const total = l.items.length, done = l.items.filter(i => i.doneAt).length, all = total > 0 && done === total;
   $('active').replaceChildren(...l.items.map(rowFor));
   $('clearDone').hidden = !done;
-  $('empty').hidden = total > 0 && !all;
-  $('empty').classList.toggle('all', all);
-  $('empty').lastElementChild.textContent = all ? "That's everything" : 'Add your first item below';
+  $('empty').hidden = !all;
+  $('view').classList.toggle('is-empty', !total);
   $('learn').hidden = !total || (state.learned.right && state.learned.left);
   $('count').hidden = $('track').hidden = !total;
   $('count').textContent = `${done} of ${total} done`;
@@ -143,6 +142,7 @@ function openList(id, from) {
   state.current = id;
   atHome = false;
   $('view').hidden = false;
+  closeAdd();
   $('home').inert = true;
   commit();
   $('scroll').scrollTop = 0;
@@ -274,6 +274,21 @@ function toggle(id, l = list()) {
   commit();
 }
 
+// The plus swaps itself for the text field. Focusing in the same tap is what opens the iOS keyboard.
+function openAdd() {
+  $('view').classList.add('adding');
+  $('add').focus();
+}
+function closeAdd() {
+  $('view').classList.remove('adding');
+  $('add').value = '';
+}
+$('plus').onclick = openAdd;
+$('add').onblur = () => setTimeout(() => {
+  if (document.activeElement !== $('add') && !$('add').value.trim()) closeAdd(); // keeps half-typed text
+}, 50);
+$('add').onkeydown = e => { if (e.key === 'Escape') { closeAdd(); $('plus').focus(); } };
+
 $('addForm').onsubmit = e => {
   e.preventDefault();
   addItems($('add').value);
@@ -323,7 +338,7 @@ let swiped = false;
 $('scroll').addEventListener('click', e => {
   if (swiped) { swiped = false; return; }
   const li = e.target.closest('li');
-  if (!li) return;
+  if (!li) { if (!e.target.closest('button')) $('add').blur(); return; }
   if (e.target.closest('.check')) toggle(li.dataset.id);
   else if (e.target.closest('.text')) edit(e.target.closest('.text'), li.dataset.id);
 });
@@ -501,7 +516,7 @@ function startDrag(e, li, grip) {
   };
   const tick = () => {
     const r = box.getBoundingClientRect();
-    const floor = r.bottom - document.querySelector('footer').offsetHeight;
+    const floor = r.bottom - 90;
     const v = y < r.top + 60 ? -8 : y > floor - 60 ? 8 : 0;
     if (v) {
       const before = box.scrollTop;
@@ -553,7 +568,7 @@ $('title').oninput = () => {
 };
 $('title').onblur = () => { if (list()) $('title').value = list().name; };
 $('title').onkeydown = e => {
-  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('add').focus(); }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); openAdd(); }
 };
 
 $('clearDone').onclick = () => {
