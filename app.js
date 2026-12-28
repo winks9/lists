@@ -1,9 +1,9 @@
 'use strict';
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const CHECK = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
+const CHECK = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
 const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M4 15h16"/></svg>';
 
 // Every color is dark enough for white text.
@@ -28,16 +28,35 @@ function cleanLists(raw) {
   }));
 }
 
+// What you've added before, for suggestions: [{ text, n: times added, t: last time }]
+function cleanHistory(raw, lists) {
+  if (Array.isArray(raw)) return raw.filter(h => h && typeof h.text === 'string' && h.text).map(h => ({ text: h.text, n: Number(h.n) || 1, t: Number(h.t) || 0 }));
+  const out = [];
+  lists.forEach(l => l.items.forEach(i => remember(i.text, out)));
+  return out;
+}
+function remember(text, log = state.history) {
+  const at = log.findIndex(h => h.text.toLowerCase() === text.toLowerCase());
+  const old = at < 0 ? { n: 0 } : log.splice(at, 1)[0];
+  log.unshift({ text, n: old.n + 1, t: Date.now() });
+  log.length = Math.min(log.length, 300); // newest first, so the oldest fall off
+}
+// A renamed item was probably a typo, so don't suggest the old spelling unless it's been used before.
+function forget(text) {
+  const at = state.history.findIndex(h => h.text.toLowerCase() === text.toLowerCase());
+  if (at >= 0 && --state.history[at].n < 1) state.history.splice(at, 1);
+}
+
 function load() {
   let raw = null;
   try {
     raw = localStorage.getItem(KEY);
     const data = JSON.parse(raw);
     const lists = cleanLists(data);
-    if (lists) return { lists, current: data.current, learned: { ...data.learned } };
+    if (lists) return { lists, current: data.current, learned: { ...data.learned }, history: cleanHistory(data.history, lists) };
   } catch (e) { /* fall through to a fresh start */ }
   if (raw) try { localStorage.setItem(KEY + '-unreadable', raw); } catch (e) {}
-  return { lists: [], current: null, learned: {} };
+  return { lists: [], current: null, learned: {}, history: [] };
 }
 
 let state = load();
@@ -82,6 +101,7 @@ function rowFor(item) {
 
 // While a finger is on a row, redraws wait so the row isn't pulled out from under it.
 let touching = false, stale = false, popId = null;
+const arriving = new Set(); // ids of items that should slide in on the next redraw
 
 function render() {
   if (touching) { stale = true; return; }
@@ -100,10 +120,24 @@ function render() {
   $('learn').hidden = !total || (state.learned.right && state.learned.left);
   $('count').hidden = $('track').hidden = !total;
   $('count').textContent = `${done} of ${total} done`;
+  $('mini').textContent = total ? `${done}/${total}` : '';
   $('track').firstElementChild.style.width = (total ? done / total * 100 : 0) + '%';
   const pop = popId && document.querySelector(`li[data-id="${CSS.escape(popId)}"]`);
-  if (pop) pop.classList.add('pop');
+  if (pop) {
+    pop.classList.add('pop');
+    const text = pop.querySelector('.text'), range = document.createRange();
+    range.selectNodeContents(text);
+    text.style.setProperty('--sweep', (range.getClientRects().length === 1 ? range.getBoundingClientRect().width : 0) + 'px');
+  }
   popId = null;
+  let nth = 0;
+  for (const li of $('active').children) {
+    if (!arriving.has(li.dataset.id)) continue;
+    li.classList.add('fresh');
+    li.animate({ transform: ['translateY(22px) scale(.96)', 'none'], opacity: [0, 1] },
+      { duration: calm.matches ? 0 : 340, delay: calm.matches ? 0 : Math.min(nth++, 10) * 45, easing: 'cubic-bezier(.2, .9, .3, 1.15)', fill: 'backwards' });
+  }
+  arriving.clear();
   if (document.activeElement !== $('title')) $('title').value = l.name;
 }
 
@@ -131,9 +165,10 @@ function renderHome() {
 
 // Scrolls only the given box. scrollIntoView would also shift the page itself on iOS.
 function reveal(el, box, below) {
-  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), from = box.scrollTop;
   if (r.bottom > b.bottom - below) box.scrollTop += r.bottom - b.bottom + below;
   else if (r.top < b.top + 12) box.scrollTop -= b.top + 12 - r.top;
+  return box.scrollTop - from;
 }
 
 /* ---------- moving between screens ---------- */
@@ -151,6 +186,7 @@ function openList(id, from) {
   atHome = false;
   $('view').hidden = false;
   closeAdd();
+  $('view').classList.remove('slim');
   $('home').inert = true;
   commit();
   $('scroll').scrollTop = 0;
@@ -256,6 +292,15 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ask').hidden) c
 $('newBtn').onclick = $('firstBtn').onclick = e => createList(e.currentTarget);
 $('restore').onclick = () => $('file').click();
 
+// On a long list, scrolling tucks the title and progress into one slim line. It never changes while the
+// keyboard is up, and needs enough to scroll that the extra room can't undo it.
+function slim() {
+  if (document.body.classList.contains('kb') || atHome) return;
+  const box = $('scroll'), view = $('view'), on = view.classList.contains('slim');
+  if (on ? box.scrollTop < 6 : box.scrollTop > 44 && box.scrollHeight - box.clientHeight > 150) view.classList.toggle('slim', !on);
+}
+$('scroll').addEventListener('scroll', slim, { passive: true });
+
 /* ---------- undo ---------- */
 const UNDO_TIME = 6000;
 let toastTimer, undoFn, countdown;
@@ -305,10 +350,12 @@ function addItems(text) {
   const items = text.split(/\r?\n/).map(tidy).filter(Boolean).map(t => ({ id: uid(), text: t, doneAt: 0 }));
   if (!items.length) return;
   list().items.push(...items);
-  popId = items[items.length - 1].id;
+  items.forEach(i => { arriving.add(i.id); remember(i.text); });
   commit();
   const last = $('active').lastElementChild;
-  if (last) reveal(last, $('scroll'), 84);
+  // The list glides up to make room instead of jumping.
+  const moved = last ? reveal(last, $('scroll'), $('chips').hidden ? 84 : 136) : 0;
+  if (moved) move($('active'), { transform: [`translateY(${Math.min(moved, 320)}px)`, 'none'] }, 300);
 }
 
 function removeItem(id, l = list()) {
@@ -316,7 +363,7 @@ function removeItem(id, l = list()) {
   if (at < 0) return;
   const [item] = l.items.splice(at, 1);
   commit();
-  toast('deleted', () => { l.items.splice(at, 0, item); }, item.text);
+  toast('deleted', () => { l.items.splice(at, 0, item); arriving.add(item.id); }, item.text);
 }
 
 function toggle(id, l = list()) {
@@ -325,14 +372,87 @@ function toggle(id, l = list()) {
   item.doneAt = item.doneAt ? 0 : Date.now();
   popId = id;
   commit();
+  if (!item.doneAt || l !== list() || atHome) return;
+  const track = $('track');
+  track.animate({ boxShadow: ['0 0 0 0 transparent', '0 0 16px 3px color-mix(in srgb, var(--c) 45%, #fff)', '0 0 0 0 transparent'] }, calm.matches ? 0 : 700);
+  if (l.items.every(i => i.doneAt)) cheer();
+}
+
+// The last item is checked off: the bag hops up and throws confetti in the list's color.
+let cheering;
+function cheer() {
+  if (calm.matches) return;
+  const box = $('cheer'), bag = box.querySelector('svg');
+  clearTimeout(cheering);
+  box.querySelectorAll('i').forEach(i => i.remove());
+  box.hidden = false;
+  bag.getAnimations().forEach(a => a.cancel());
+  bag.animate([
+    { transform: 'translateY(260px) scale(1, 1)', offset: 0 },
+    { transform: 'translateY(-46px) scale(.94, 1.08)', offset: .13, easing: 'ease-in' },
+    { transform: 'translateY(0) scale(1.1, .88)', offset: .22, easing: 'ease-out' },
+    { transform: 'translateY(-26px) scale(.97, 1.04) rotate(-7deg)', offset: .32, easing: 'ease-in' },
+    { transform: 'translateY(0) scale(1.07, .92)', offset: .41, easing: 'ease-out' },
+    { transform: 'translateY(-16px) rotate(7deg)', offset: .5, easing: 'ease-in' },
+    { transform: 'translateY(0) scale(1.03, .97)', offset: .58 },
+    { transform: 'none', offset: .8, easing: 'ease-in' },
+    { transform: 'translateY(260px)', offset: 1 },
+  ], { duration: 2700, easing: 'ease-out', fill: 'both' });
+  const colors = ['var(--c)', 'color-mix(in srgb, var(--c) 55%, #fff)', '#fff', '#f4cf4a', '#4fe0a0'];
+  for (let n = 0; n < 44; n++) {
+    const bit = document.createElement('i');
+    const x = (Math.random() - .5) * 380, up = 150 + Math.random() * 290, spin = (Math.random() - .5) * 1100;
+    bit.style.cssText = `background:${colors[n % 5]};width:${6 + Math.random() * 6}px;height:${n % 3 ? 11 : 7}px;border-radius:${n % 3 ? 2 : 6}px`;
+    box.prepend(bit);
+    bit.animate([
+      { transform: 'translate(0, 0) scale(.3)', opacity: 1, easing: 'cubic-bezier(.1, .7, .4, 1)' },
+      { transform: `translate(${x * .75}px, ${-up}px) rotate(${spin * .5}deg)`, opacity: 1, offset: .35, easing: 'cubic-bezier(.5, 0, .9, .7)' },
+      { transform: `translate(${x}px, 160px) rotate(${spin}deg)`, opacity: .2 },
+    ], { duration: 1700 + Math.random() * 700, delay: 260, fill: 'both' });
+  }
+  cheering = setTimeout(() => {
+    box.hidden = true;
+    box.querySelectorAll('i').forEach(i => i.remove());
+  }, 2750);
 }
 
 // The plus swaps itself for the text field. Focusing in the same tap is what opens the iOS keyboard.
 function openAdd() {
   $('view').classList.add('adding');
+  showChips();
   makeRoom();
   $('add').focus({ preventScroll: true });
 }
+// Past items that fit what's typed. With nothing typed, the ones you add most.
+function suggestions() {
+  const q = tidy($('add').value).toLowerCase(), here = new Set(list().items.map(i => i.text.toLowerCase()));
+  const starts = h => h.text.toLowerCase().startsWith(q);
+  return state.history
+    .filter(h => !here.has(h.text.toLowerCase()) && (q ? starts(h) || h.text.toLowerCase().includes(' ' + q) : h.n > 1))
+    .sort((a, b) => starts(b) - starts(a) || b.n - a.n || b.t - a.t)
+    .slice(0, 8);
+}
+function showChips() {
+  const found = suggestions();
+  $('chips').replaceChildren(...found.map(h => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = h.text;
+    return b;
+  }));
+  $('chips').scrollLeft = 0;
+  $('chips').hidden = !found.length;
+}
+$('chips').onmousedown = e => e.preventDefault(); // keeps the keyboard open
+$('chips').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('add').value = '';
+  addItems(b.textContent);
+  showChips();
+};
+$('add').oninput = showChips;
+
 function closeAdd() {
   $('view').classList.remove('adding');
   $('add').value = '';
@@ -345,8 +465,11 @@ $('add').onkeydown = e => { if (e.key === 'Escape') { closeAdd(); $('plus').focu
 
 $('addForm').onsubmit = e => {
   e.preventDefault();
-  addItems($('add').value);
+  const text = $('add').value;
   $('add').value = '';
+  showChips();
+  addItems(text);
+  showChips();
   $('add').focus();
 };
 $('addBtn').onmousedown = e => e.preventDefault(); // keeps the keyboard open
@@ -356,6 +479,7 @@ $('add').onpaste = e => {
   e.preventDefault();
   addItems($('add').value + text);
   $('add').value = '';
+  showChips();
 };
 
 /* ---------- rename in place ---------- */
@@ -382,6 +506,7 @@ function edit(el, id) {
     if (!item) return;
     const text = el.textContent.replace(/\s+/g, ' ').trim();
     if (!text) { if (l === list()) removeItem(id); return; }
+    if (text !== item.text) { forget(item.text); remember(text); }
     item.text = text;
     el.textContent = text;
     el.parentNode.querySelector('.check').setAttribute('aria-label', text);
@@ -651,13 +776,29 @@ $('title').onkeydown = e => {
 };
 
 $('clearDone').onclick = () => {
-  const l = list(), before = l.items, gone = before.filter(i => i.doneAt);
-  l.items = before.filter(i => !i.doneAt);
-  commit();
-  toast(`Cleared ${gone.length} done`, () => {
-    const now = l.items; // back in their old spots, with anything added since at the end
-    l.items = [...before.filter(i => gone.includes(i) || now.includes(i)), ...now.filter(i => !before.includes(i))];
+  const l = list(), rows = [...$('active').querySelectorAll('.is-done')], ids = new Set(rows.map(r => r.dataset.id));
+  $('clearDone').disabled = true;
+  // Rows slide off and fold up one after another.
+  const step = rows.length > 1 ? Math.min(60, 360 / rows.length) : 0, ms = calm.matches ? 0 : 300;
+  rows.forEach((li, n) => {
+    li.style.overflow = 'hidden';
+    li.animate([
+      { height: li.offsetHeight + 'px', opacity: 1, transform: 'none' },
+      { height: li.offsetHeight + 'px', opacity: 0, transform: 'translateX(60px)', offset: .5 },
+      { height: '0px', opacity: 0, transform: 'translateX(60px)' },
+    ], { duration: ms, delay: ms && n * step, easing: 'ease-in-out', fill: 'forwards' });
   });
+  setTimeout(() => {
+    const before = l.items, gone = before.filter(i => ids.has(i.id));
+    l.items = before.filter(i => !gone.includes(i));
+    $('clearDone').disabled = false;
+    commit();
+    toast(`Cleared ${gone.length} done`, () => {
+      const now = l.items; // back in their old spots, with anything added since at the end
+      l.items = [...before.filter(i => gone.includes(i) || now.includes(i)), ...now.filter(i => !before.includes(i))];
+      gone.forEach(i => arriving.add(i.id));
+    });
+  }, ms && ms + step * (rows.length - 1));
 };
 
 /* ---------- menu ---------- */
@@ -717,7 +858,7 @@ $('file').onchange = async () => {
   try { added = cleanLists(JSON.parse(await file.text())); } catch (e) {}
   if (!added || !added.length) return toast("That file isn't a Tote backup.");
   // Import adds to what's here and never overwrites it.
-  added.forEach(l => { l.id = uid(); l.items.forEach(i => { i.id = uid(); }); });
+  added.forEach(l => { l.id = uid(); l.items.forEach(i => { i.id = uid(); remember(i.text); }); });
   state.lists.push(...added);
   if (atHome) commit(); else goHome();
   toast(`Imported ${added.length} ${added.length === 1 ? 'list' : 'lists'}`, () => {
