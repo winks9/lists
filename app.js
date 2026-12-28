@@ -87,7 +87,7 @@ function render() {
   if (touching) { stale = true; return; }
   stale = false;
   if (!list()) atHome = true;
-  const color = atHome ? '#161a18' : COLORS[list().color][1];
+  const color = atHome ? '#0b0d0c' : COLORS[list().color][1];
   document.querySelector('meta[name=theme-color]').content = color;
   document.documentElement.classList.toggle('at-home', atHome);
   if (atHome) return renderHome();
@@ -114,14 +114,17 @@ function render() {
 
 function renderHome() {
   $('cards').replaceChildren(...state.lists.map(l => {
-    const left = l.items.filter(i => !i.doneAt).length;
+    const total = l.items.length, done = l.items.filter(i => i.doneAt).length;
     const b = document.createElement('button');
     b.dataset.id = l.id;
-    b.style.background = COLORS[l.color][1];
+    b.style.setProperty('--card', COLORS[l.color][1]);
+    b.classList.toggle('full', total > 0 && done === total);
+    b.setAttribute('aria-label', total ? `${l.name}, ${done} of ${total} done` : `${l.name}, empty`);
     const name = document.createElement('b'), note = document.createElement('span');
     name.textContent = l.name;
-    note.textContent = !l.items.length ? 'Empty' : left ? `${left} to get` : 'All done';
+    note.textContent = total ? `${done}/${total}` : 'Empty';
     b.append(name, note);
+    if (total) b.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle class="arc" cx="14" cy="14" r="12" pathLength="100" stroke-dasharray="${done / total * 100} 100"/><path d="M9 14.5l3.4 3.4L19 11"/></svg>`);
     return b;
   }));
   $('first').hidden = !!state.lists.length;
@@ -155,7 +158,7 @@ const move = (el, frames, ms) => el.animate(frames, { duration: calm.matches ? 0
 // The shape of a card or button on the home screen, as a cut-out of the full screen.
 function cutout(el) {
   const a = $('view').getBoundingClientRect(), r = el.getBoundingClientRect();
-  return `inset(${r.top - a.top}px ${a.right - r.right}px ${a.bottom - r.bottom}px ${r.left - a.left}px round 24px)`;
+  return `inset(${r.top - a.top}px ${a.right - r.right}px ${a.bottom - r.bottom}px ${r.left - a.left}px round 20px)`;
 }
 function openList(id, from) {
   state.current = id;
@@ -403,10 +406,11 @@ function startDrag(e, li, grip) {
   };
   const tick = () => {
     const r = box.getBoundingClientRect();
-    const v = y < r.top + 60 ? -8 : y > r.bottom - 60 ? 8 : 0;
+    const floor = r.bottom - document.querySelector('footer').offsetHeight;
+    const v = y < r.top + 60 ? -8 : y > floor - 60 ? 8 : 0;
     if (v) {
       const before = box.scrollTop;
-      const limit = ul.getBoundingClientRect().bottom - r.bottom + before + 16;
+      const limit = ul.getBoundingClientRect().bottom - floor + before + 16;
       box.scrollTop = v > 0 ? Math.max(before, Math.min(before + v, limit)) : before + v;
       if (box.scrollTop !== before) place();
     }
@@ -511,7 +515,7 @@ const actions = {
   },
   async export() {
     const day = new Date().toLocaleDateString('en-CA');
-    const file = new File([JSON.stringify(state, null, 2)], `lists-${day}.json`, { type: 'application/json' });
+    const file = new File([JSON.stringify(state, null, 2)], `tote-${day}.json`, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
       catch (e) { if (e.name === 'AbortError') return; }
@@ -537,7 +541,7 @@ $('file').onchange = async () => {
   if (!file) return;
   let added = null;
   try { added = cleanLists(JSON.parse(await file.text())); } catch (e) {}
-  if (!added || !added.length) return toast("That file isn't a Lists backup.");
+  if (!added || !added.length) return toast("That file isn't a Tote backup.");
   // Import adds to what's here and never overwrites it.
   added.forEach(l => { l.id = uid(); l.items.forEach(i => { i.id = uid(); }); });
   state.lists.push(...added);
@@ -570,4 +574,9 @@ $('hint').hidden = !(iPhone && !navigator.standalone);
 
 render();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Shows a new version right away if you're on the home screen, otherwise next time you open the app.
+  const updating = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating && atHome) location.reload(); });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

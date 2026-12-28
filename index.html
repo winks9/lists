@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lists</title>
+<title>Tote</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Lists">
-<meta name="theme-color" content="#161a18">
+<meta name="apple-mobile-web-app-title" content="Tote">
+<meta name="theme-color" content="#0b0d0c">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,9 +16,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<aside id="about">
+  <img src="mascot.svg" alt="" width="84" height="87">
+  <h2>Grocery lists without all the tapping</h2>
+  <p>Swipe left when it's in the cart, and right to delete it. Drag to reorder. It works offline, needs no account, and your lists stay on your phone.</p>
+  <div class="get">
+    <img src="qr.svg" alt="QR code that opens Tote" width="116" height="116">
+    <p><b>Get it on your iPhone</b><br>Scan this, then tap Share and Add to Home Screen.</p>
+  </div>
+</aside>
 <div id="app">
   <div id="home">
-    <h1>Lists</h1>
+    <h1><img src="mascot.svg" alt="" width="38" height="39">Tote</h1>
     <p id="hint" hidden>To install, tap Share, then <b>Add to Home Screen</b>. Start your lists there, because lists made in Safari don't carry over.</p>
     <div id="cards"></div>
     <div id="first" hidden>
@@ -51,7 +60,7 @@
     <ul id="active" aria-label="To get"></ul>
     <p id="learn" hidden>Swipe left for done, right to delete.</p>
     <div id="empty" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <img src="mascot.svg" alt="" width="92" height="95">
       <p></p>
     </div>
     <section id="doneWrap" hidden>
