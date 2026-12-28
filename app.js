@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.15.0';
+const VERSION = '0.16.0';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -986,6 +986,7 @@ function menu(open) {
     b.setAttribute('aria-pressed', String(list().color === i));
     return b;
   }));
+  m.querySelector('[data-act=forget]').disabled = !state.history.length;
   m.querySelector('[data-act=uncheck]').disabled = !list().items.some(i => i.doneAt);
 }
 $('menuBtn').onclick = () => menu(!menuOpen);
@@ -1001,6 +1002,14 @@ const actions = {
     toast(`Unchecked ${was.length}`, () => was.forEach(([i, t]) => { i.doneAt = t; }));
   },
   delete() { askDelete(list()); },
+  // Forgets what was learned from use. Lists and the built-in items stay.
+  forget() {
+    const was = state.history;
+    if (!was.length) return;
+    state.history = [];
+    commit();
+    toast('Suggestions cleared', () => { state.history = cleanHistory([...state.history, ...was], state.lists); });
+  },
   async export() {
     const day = new Date().toLocaleDateString('en-CA');
     const file = new File([JSON.stringify(state, null, 2)], `tote-${day}.json`, { type: 'application/json' });
