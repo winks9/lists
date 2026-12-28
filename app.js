@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.8.7';
+const VERSION = '0.8.8';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -197,22 +197,23 @@ $('cards').addEventListener('pointerdown', e => {
 });
 
 /* ---------- deleting a list ---------- */
-// From a swipe, the card waits half open behind the sheet; release lets it ease shut again.
+// From a swipe, the card waits half open behind the popup; release lets it ease shut again.
 let askFor = null, askRelease = null;
 function askDelete(l, release) {
   if (document.activeElement) document.activeElement.blur();
   askFor = l;
   askRelease = release;
-  const n = l.items.length, ask = $('ask'), sheet = ask.firstElementChild;
+  const ask = $('ask'), box = ask.firstElementChild;
   ask.setAttribute('aria-label', `Delete ${l.name}?`);
-  $('askNote').textContent = n ? `Are you sure? This also deletes the ${n === 1 ? 'item' : n + ' items'} in it.` : 'Are you sure? This list is empty.';
   $('home').inert = $('view').inert = true;
-  [ask, sheet].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+  [ask, box, $('peek')].forEach(el => el.getAnimations().forEach(a => a.cancel()));
   ask.hidden = false;
   ask.style.pointerEvents = '';
-  move(ask, { opacity: [0, 1] }, 320);
-  move(sheet, { transform: ['translateY(calc(100% + 40px))', 'none'] }, 480);
-  $('askNo').focus({ preventScroll: true });
+  move(ask, { opacity: [0, 1] }, 260);
+  move(box, { transform: ['translateY(26px) scale(.86)', 'translateY(-3px) scale(1.015)', 'none'] }, 460);
+  // The bag ducks behind the card, then pops up to look.
+  $('peek').animate({ transform: ['translateY(64px)', 'translateY(64px)', 'translateY(-5px)', 'none'], offset: [0, .3, .8, 1] }, { duration: calm.matches ? 0 : 640, easing: 'ease-out' });
+  box.focus({ preventScroll: true });
 }
 function closeAsk(deleting) {
   const ask = $('ask');
@@ -222,8 +223,9 @@ function closeAsk(deleting) {
   $('view').inert = false;
   $('home').inert = !atHome;
   ask.style.pointerEvents = 'none';
-  move(ask.firstElementChild, { transform: ['none', 'translateY(calc(100% + 40px))'] }, 300);
-  move(ask, { opacity: [1, 0] }, 300).onfinish = () => { ask.hidden = true; useNewVersion(); };
+  move($('peek'), { transform: ['none', 'translateY(64px)'] }, 160);
+  move(ask.firstElementChild, { transform: ['none', 'translateY(14px) scale(.92)'] }, 240);
+  move(ask, { opacity: [1, 0] }, 240).onfinish = () => { ask.hidden = true; useNewVersion(); };
 }
 function deleteList(l) {
   const at = state.lists.indexOf(l);
