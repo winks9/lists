@@ -64,7 +64,7 @@
       await pause(500);
       await tap($('chips').querySelector('button'));
       await pause(900);
-      closeAdd();
+      await tap($('addBtn'));
       await pause(500);
       for (const id of list().items.filter(i => !i.doneAt).map(i => i.id)) {
         await swipe($('active').querySelector(`[data-id="${id}"] .row`), 190);

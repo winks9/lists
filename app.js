@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.12.1';
+const VERSION = '0.12.2';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -479,6 +479,9 @@ function suggestions() {
     .slice(0, 8);
 }
 function showChips() {
+  const typed = !!tidy($('add').value); // the button adds what's typed, or finishes when there's nothing to add
+  $('addForm').classList.toggle('typed', typed);
+  $('addBtn').setAttribute('aria-label', typed ? 'Add' : 'Finish adding');
   const found = suggestions();
   $('chips').replaceChildren(...found.map(h => {
     const b = document.createElement('button');
@@ -509,9 +512,16 @@ $('add').onblur = () => setTimeout(() => {
 }, 50);
 $('add').onkeydown = e => { if (e.key === 'Escape') { closeAdd(); $('plus').focus(); } };
 
+let addedAt = 0;
 $('addForm').onsubmit = e => {
   e.preventDefault();
   const text = $('add').value;
+  if (!tidy(text)) {
+    if (e.timeStamp - addedAt < 350) return; // a double tap on + shouldn't also finish
+    $('add').blur();
+    return closeAdd();
+  }
+  addedAt = e.timeStamp;
   $('add').value = '';
   showChips();
   addItems(text);

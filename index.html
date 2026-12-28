@@ -103,8 +103,8 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
     <div id="chips" role="group" aria-label="Suggestions" hidden></div>
     <form id="addForm" autocomplete="off">
       <input id="add" type="text" placeholder="Add an item" aria-label="Add an item" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter">
-      <button id="addBtn" aria-label="Add">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <button id="addBtn" aria-label="Finish adding">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="plus" d="M12 5v14M5 12h14"/><path class="tick" d="M5.500 12.500l4.300 4.300L18.500 8"/></svg>
       </button>
     </form>
   </footer>
