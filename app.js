@@ -128,6 +128,13 @@ function renderHome() {
   $('newBtn').hidden = !state.lists.length;
 }
 
+// Scrolls only the given box. scrollIntoView would also shift the page itself on iOS.
+function reveal(el, box, below) {
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (r.bottom > b.bottom - below) box.scrollTop += r.bottom - b.bottom + below;
+  else if (r.top < b.top + 12) box.scrollTop -= b.top + 12 - r.top;
+}
+
 /* ---------- moving between screens ---------- */
 let atHome = true;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -157,7 +164,7 @@ function goHome(dragged = 0) {
   $('home').inert = false;
   commit();
   const card = $('cards').querySelector(`[data-id="${CSS.escape(String(id))}"]`);
-  if (card) card.scrollIntoView({ block: 'nearest' });
+  if (card) reveal(card, $('home'), 100);
   // Shrinks back into its card. A deleted list has no card, so it drops away.
   const out = dragged
     ? move($('view'), { transform: [`translateX(${dragged}px)`, 'translateX(105%)'] }, 240)
@@ -170,7 +177,8 @@ function createList(from) {
   const l = newList('New list', nextColor());
   state.lists.push(l);
   openList(l.id, from);
-  $('title').focus();
+  makeRoom();
+  $('title').focus({ preventScroll: true });
   $('title').select();
 }
 $('homeBtn').onclick = () => goHome();
@@ -253,6 +261,7 @@ function hideToast() {
   // A newer message cancels this animation, so it never hides the wrong one.
   move($('toast'), { transform: ['none', 'translateY(16px) scale(.96)'], opacity: [1, 0] }, 180).onfinish = () => { $('toast').hidden = true; };
 }
+undoBtn.onmousedown = e => e.preventDefault(); // keeps the keyboard, and so the layout, where it is
 undoBtn.onclick = () => {
   const undo = undoFn;
   if (!undo) return;
@@ -278,7 +287,7 @@ function addItems(text) {
   popId = items[items.length - 1].id;
   commit();
   const last = $('active').lastElementChild;
-  if (last) last.scrollIntoView({ block: 'nearest' });
+  if (last) reveal(last, $('scroll'), 84);
 }
 
 function removeItem(id, l = list()) {
@@ -300,7 +309,8 @@ function toggle(id, l = list()) {
 // The plus swaps itself for the text field. Focusing in the same tap is what opens the iOS keyboard.
 function openAdd() {
   $('view').classList.add('adding');
-  $('add').focus();
+  makeRoom();
+  $('add').focus({ preventScroll: true });
 }
 function closeAdd() {
   $('view').classList.remove('adding');
@@ -332,7 +342,9 @@ function edit(el, id) {
   if (el.isContentEditable) return;
   el.setAttribute('contenteditable', 'plaintext-only');
   if (!el.isContentEditable) el.setAttribute('contenteditable', 'true');
-  el.focus();
+  makeRoom();
+  reveal(el.closest('li'), $('scroll'), 20);
+  el.focus({ preventScroll: true });
   const sel = getSelection();
   sel.selectAllChildren(el);
   sel.collapseToEnd();
@@ -672,16 +684,56 @@ $('file').onchange = async () => {
 };
 
 /* ---------- phone behaviour ---------- */
-// Keeps the add field directly above the iOS keyboard.
+// iOS slides the whole page up when the keyboard would cover the focused field. To keep the header
+// still, the app shrinks to the space above the keyboard first, so nothing needs to slide.
 const vv = window.visualViewport;
-function fit() {
-  if (vv.scale > 1.01) return;
-  const kb = document.documentElement.clientHeight - vv.height > 120;
-  document.body.classList.toggle('kb', kb);
-  $('app').style.height = kb ? vv.height + 'px' : '';
-  $('app').style.top = kb ? vv.offsetTop + 'px' : '';
+const KB_KEY = 'lists-app-keyboard';
+const fullHeight = () => document.documentElement.clientHeight;
+let expecting = 0; // set while a keyboard should be on its way
+
+function setSpace(height, top) {
+  document.body.classList.toggle('kb', height !== null);
+  $('app').style.height = height === null ? '' : height + 'px';
+  $('app').style.top = height === null ? '' : top + 'px';
 }
-if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+function fit() {
+  if (!vv || vv.scale > 1.01) return;
+  if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  const keyboard = fullHeight() - vv.height;
+  if (keyboard > 120) {
+    clearTimeout(expecting);
+    expecting = 0;
+    setSpace(vv.height, vv.offsetTop);
+    try { localStorage.setItem(KB_KEY, Math.round(keyboard)); } catch (e) {}
+  } else if (!expecting) setSpace(null);
+}
+// Call just before focusing a field.
+function makeRoom() {
+  if (!vv || !matchMedia('(pointer: coarse)').matches || fullHeight() - vv.height > 120) return;
+  let last = 0;
+  try { last = Number(localStorage.getItem(KB_KEY)); } catch (e) {}
+  const full = fullHeight();
+  setSpace(full - (last > 120 && last < full * 0.7 ? last : Math.round(full * 0.48)), 0);
+  clearTimeout(expecting);
+  expecting = setTimeout(() => { expecting = 0; fit(); }, 900); // no keyboard came, such as with a Bluetooth one
+}
+if (vv) {
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+  addEventListener('scroll', fit);
+  // The keyboard animates without steady events, so follow it frame by frame for a moment.
+  const follow = () => {
+    const until = performance.now() + 700;
+    const step = () => { fit(); if (performance.now() < until) requestAnimationFrame(step); };
+    step();
+  };
+  addEventListener('focusin', follow);
+  addEventListener('focusout', () => setTimeout(() => {
+    const el = document.activeElement;
+    if (!el || (el.tagName !== 'INPUT' && !el.isContentEditable)) { clearTimeout(expecting); expecting = 0; }
+    follow();
+  }, 150)); // late enough that a tap that closed the keyboard lands before anything moves
+}
 
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) {
   state = load();
