@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lists">
-<meta name="theme-color" content="#f3f6f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101513" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#161a18">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -17,39 +17,68 @@
 </head>
 <body>
 <div id="app">
+  <div id="home">
+    <h1>Lists</h1>
+    <p id="hint" hidden>To install, tap Share, then <b>Add to Home Screen</b>. Start your lists there, because lists made in Safari don't carry over.</p>
+    <div id="cards"></div>
+    <div id="first" hidden>
+      <button id="firstBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <p><label for="firstBtn">Create your first list</label></p>
+      <button id="restore">Import a backup</button>
+    </div>
+    <button id="newBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
+  </div>
+
+  <div id="view" hidden>
   <header>
-    <nav id="tabs" aria-label="Your lists"></nav>
-    <button id="menuBtn" class="icon-btn" aria-label="List options" aria-haspopup="true" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-    </button>
+    <div class="bar">
+      <button id="homeBtn" aria-label="All lists">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <nav id="tabs" aria-label="Your lists"></nav>
+      <button id="menuBtn" aria-label="List options" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </div>
+    <div class="head">
+      <h1><input id="title" aria-label="List name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="60"></h1>
+      <p id="count"></p>
+      <div id="track" aria-hidden="true"><i></i></div>
+    </div>
   </header>
 
-  <main id="scroll">
-    <p id="hint" hidden>To install, tap Share, then <b>Add to Home Screen</b>. Start your lists there, because lists made in Safari don't carry over.</p>
-    <h1><input id="title" aria-label="List name" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="60"></h1>
+  <main id="scroll"><div id="content">
     <ul id="active" aria-label="To get"></ul>
-    <p id="empty" hidden></p>
+    <p id="learn" hidden>Swipe left for done, right to delete.</p>
+    <div id="empty" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <p></p>
+    </div>
     <section id="doneWrap" hidden>
-      <div class="done-head"><h2 id="doneCount"></h2><button id="clearDone">Clear done</button></div>
+      <div class="done-head"><h2>Done</h2><button id="clearDone">Clear done</button></div>
       <ul id="done" aria-label="Done"></ul>
     </section>
-  </main>
+  </div></main>
+
+  <footer>
+    <form id="addForm" autocomplete="off">
+      <input id="add" type="text" placeholder="Add an item" aria-label="Add an item" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter">
+      <button id="addBtn" aria-label="Add">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </form>
+  </footer>
+  </div>
 
   <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
-  <form id="addForm" autocomplete="off">
-    <input id="add" type="text" placeholder="Add an item" aria-label="Add an item" autocomplete="off" autocapitalize="sentences" enterkeyhint="enter">
-    <button id="addBtn" aria-label="Add">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-  </form>
-
   <div id="backdrop" hidden></div>
-  <div id="menu" role="menu" hidden>
-    <button role="menuitem" data-act="uncheck">Uncheck all</button>
-    <button role="menuitem" data-act="export">Export backup</button>
-    <button role="menuitem" data-act="import">Import backup</button>
-    <button role="menuitem" data-act="delete" class="danger">Delete this list</button>
+  <div id="menu" hidden>
+    <div id="swatches" role="group" aria-label="List color"></div>
+    <button data-act="uncheck">Uncheck all</button>
+    <button data-act="export">Export backup</button>
+    <button data-act="import">Import backup</button>
+    <button data-act="delete" class="danger">Delete this list</button>
   </div>
   <input id="file" type="file" accept=".json,application/json" hidden>
 </div>

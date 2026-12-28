@@ -5,14 +5,22 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const CHECK = '<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>';
 const GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M4 15h16"/></svg>';
 
+// Every color is dark enough for white text.
+const COLORS = [['Leaf', '#12704a'], ['Blueberry', '#2f55b8'], ['Beet', '#a62650'], ['Marmalade', '#a65400'], ['Plum', '#74398c'], ['Lagoon', '#0f6878']];
+
 /* ---------- data ---------- */
-const newList = name => ({ id: uid(), name, items: [] });
+const newList = (name, color = 0) => ({ id: uid(), name, color, items: [] });
+function nextColor() {
+  const used = COLORS.map((c, i) => state.lists.filter(l => l.color === i).length);
+  return used.indexOf(Math.min(...used));
+}
 
 // Accepts anything and returns clean lists, or null if it isn't list data.
 function cleanLists(raw) {
   if (!raw || !Array.isArray(raw.lists)) return null;
-  return raw.lists.filter(l => l && Array.isArray(l.items)).map(l => ({
+  return raw.lists.filter(l => l && Array.isArray(l.items)).map((l, n) => ({
     id: String(l.id || uid()),
+    color: COLORS[l.color] ? l.color : n % COLORS.length,
     name: String(l.name || 'Untitled'),
     items: l.items.filter(i => i && typeof i.text === 'string' && i.text.trim())
       .map(i => ({ id: String(i.id || uid()), text: i.text, doneAt: Number(i.doneAt) || 0 })),
@@ -25,10 +33,10 @@ function load() {
     raw = localStorage.getItem(KEY);
     const data = JSON.parse(raw);
     const lists = cleanLists(data);
-    if (lists && lists.length) return { lists, current: data.current };
+    if (lists) return { lists, current: data.current, learned: { ...data.learned } };
   } catch (e) { /* fall through to a fresh start */ }
   if (raw) try { localStorage.setItem(KEY + '-unreadable', raw); } catch (e) {}
-  return { lists: [newList('Groceries')], current: null };
+  return { lists: [], current: null, learned: {} };
 }
 
 let state = load();
@@ -38,7 +46,12 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { toast("Couldn't save. Your phone may be out of storage."); }
 }
-function commit() { save(); render(); }
+function commit() {
+  const el = document.activeElement;
+  if (el && el.isContentEditable) el.blur(); // keeps a half-finished rename
+  save();
+  render();
+}
 
 /* ---------- render ---------- */
 function rowFor(item) {
@@ -67,7 +80,18 @@ function rowFor(item) {
   return li;
 }
 
+// While a finger is on a row, redraws wait so the row isn't pulled out from under it.
+let touching = false, stale = false, popId = null;
+
 function render() {
+  if (touching) { stale = true; return; }
+  stale = false;
+  if (!list()) atHome = true;
+  const color = atHome ? '#161a18' : COLORS[list().color][1];
+  document.querySelector('meta[name=theme-color]').content = color;
+  document.documentElement.classList.toggle('at-home', atHome);
+  if (atHome) return renderHome();
+  document.documentElement.style.setProperty('--c', color);
   const l = list();
   state.current = l.id;
   const active = l.items.filter(i => !i.doneAt);
@@ -75,11 +99,33 @@ function render() {
   $('active').replaceChildren(...active.map(rowFor));
   $('done').replaceChildren(...done.map(rowFor));
   $('doneWrap').hidden = !done.length;
-  $('doneCount').textContent = `Done (${done.length})`;
   $('empty').hidden = !!active.length;
-  $('empty').textContent = done.length ? 'Everything is checked off.' : 'Nothing here yet. Add your first item below.';
+  $('empty').classList.toggle('all', !!done.length);
+  $('empty').lastElementChild.textContent = done.length ? "That's everything" : 'Add your first item below';
+  $('learn').hidden = !active.length || (state.learned.done && state.learned.delete);
+  $('count').textContent = l.items.length ? `${done.length} of ${l.items.length} done` : 'Nothing on this list yet';
+  $('track').firstElementChild.style.width = (l.items.length ? done.length / l.items.length * 100 : 0) + '%';
+  const pop = popId && document.querySelector(`li[data-id="${CSS.escape(popId)}"]`);
+  if (pop) pop.classList.add('pop');
+  popId = null;
   if (document.activeElement !== $('title')) $('title').value = l.name;
   renderTabs();
+}
+
+function renderHome() {
+  $('cards').replaceChildren(...state.lists.map(l => {
+    const left = l.items.filter(i => !i.doneAt).length;
+    const b = document.createElement('button');
+    b.dataset.id = l.id;
+    b.style.background = COLORS[l.color][1];
+    const name = document.createElement('b'), note = document.createElement('span');
+    name.textContent = l.name;
+    note.textContent = !l.items.length ? 'Empty' : left ? `${left} to get` : 'All done';
+    b.append(name, note);
+    return b;
+  }));
+  $('first').hidden = !!state.lists.length;
+  $('newBtn').hidden = !state.lists.length;
 }
 
 function renderTabs() {
@@ -100,6 +146,67 @@ function revealTab() {
   const t = $('tabs').querySelector('[aria-current]');
   if (t) $('tabs').scrollLeft = t.offsetLeft - ($('tabs').clientWidth - t.offsetWidth) / 2;
 }
+
+/* ---------- moving between screens ---------- */
+let atHome = true;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const move = (el, frames, ms) => el.animate(frames, { duration: calm.matches ? 0 : ms, easing: 'cubic-bezier(.3, .8, .2, 1)' });
+
+// The shape of a card or button on the home screen, as a cut-out of the full screen.
+function cutout(el) {
+  const a = $('view').getBoundingClientRect(), r = el.getBoundingClientRect();
+  return `inset(${r.top - a.top}px ${a.right - r.right}px ${a.bottom - r.bottom}px ${r.left - a.left}px round 24px)`;
+}
+function openList(id, from) {
+  state.current = id;
+  atHome = false;
+  $('view').hidden = false;
+  $('home').inert = true;
+  commit();
+  $('scroll').scrollTop = 0;
+  revealTab();
+  move($('view'), { clipPath: [cutout(from), 'inset(0px 0px 0px 0px round 0px)'] }, 380);
+  move($('content'), { opacity: [0, 0, 1] }, 380);
+}
+function goHome() {
+  if (document.activeElement) document.activeElement.blur();
+  const id = state.current;
+  atHome = true;
+  $('home').inert = false;
+  commit();
+  const card = $('cards').querySelector(`[data-id="${CSS.escape(String(id))}"]`);
+  if (card) card.scrollIntoView({ block: 'nearest' });
+  // Shrinks back into its card. A deleted list has no card, so it drops away.
+  const out = card
+    ? move($('view'), { clipPath: ['inset(0px 0px 0px 0px round 0px)', cutout(card)], opacity: [1, 1, 0] }, 320)
+    : move($('view'), { transform: ['none', 'translateY(40%) scale(.9)'], opacity: [1, 0] }, 260);
+  out.onfinish = () => { if (atHome) $('view').hidden = true; };
+}
+function createList(from) {
+  const l = newList('New list', nextColor());
+  state.lists.push(l);
+  if (from) openList(l.id, from);
+  else switchTo(l.id);
+  $('title').focus();
+  $('title').select();
+}
+// Slides toward the tab you picked.
+function switchTo(id) {
+  const spot = i => state.lists.findIndex(l => l.id === i);
+  const way = Math.sign(spot(id) - spot(state.current));
+  if (!way) return;
+  state.current = id;
+  commit();
+  $('scroll').scrollTop = 0;
+  revealTab();
+  const slide = { transform: [`translateX(${way * 48}px)`, 'none'], opacity: [0, 1] };
+  move($('content'), slide, 260);
+  move(document.querySelector('.head'), slide, 260);
+}
+$('homeBtn').onclick = goHome;
+$('cards').onclick = e => { const b = e.target.closest('button'); if (b) openList(b.dataset.id, b); };
+$('newBtn').onclick = $('firstBtn').onclick = e => createList(e.currentTarget);
+$('restore').onclick = () => $('file').click();
 
 /* ---------- undo ---------- */
 let toastTimer, undoFn;
@@ -126,23 +233,25 @@ function addItems(text) {
   const items = text.split(/\r?\n/).map(tidy).filter(Boolean).map(t => ({ id: uid(), text: t, doneAt: 0 }));
   if (!items.length) return;
   list().items.push(...items);
+  popId = items[items.length - 1].id;
   commit();
   const last = $('active').lastElementChild;
   if (last) last.scrollIntoView({ block: 'nearest' });
 }
 
-function removeItem(id) {
-  const l = list(), at = l.items.findIndex(i => i.id === id);
+function removeItem(id, l = list()) {
+  const at = l.items.findIndex(i => i.id === id);
   if (at < 0) return;
   const [item] = l.items.splice(at, 1);
   commit();
   toast(`Deleted ${item.text}`, () => { l.items.splice(at, 0, item); });
 }
 
-function toggle(id) {
-  const item = list().items.find(i => i.id === id);
+function toggle(id, l = list()) {
+  const item = l.items.find(i => i.id === id);
   if (!item) return;
   item.doneAt = item.doneAt ? 0 : Date.now();
+  popId = id;
   commit();
 }
 
@@ -190,7 +299,7 @@ function edit(el, id) {
   };
 }
 
-/* ---------- taps, swipe to delete, drag to reorder ---------- */
+/* ---------- taps, swipe left to complete, swipe right to delete, drag to reorder ---------- */
 let swiped = false;
 $('scroll').addEventListener('click', e => {
   if (swiped) { swiped = false; return; }
@@ -211,37 +320,54 @@ $('scroll').addEventListener('pointerdown', e => {
 });
 
 function startSwipe(e, li) {
-  const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY, id = li.dataset.id;
+  const row = li.firstElementChild, x0 = e.clientX, y0 = e.clientY, id = li.dataset.id, l = list();
+  touching = true;
   let on = false, dx = 0, lastX = x0, lastT = e.timeStamp, speed = 0;
   const move = ev => {
     if (ev.pointerId !== e.pointerId) return;
     dx = ev.clientX - x0;
     if (!on) {
       if (Math.abs(ev.clientY - y0) > 10) return end();
-      if (dx > -10) return;
+      if (Math.abs(dx) < 10) return;
       on = swiped = true;
-      li.classList.add('swiping');
       row.classList.remove('settle');
       try { row.setPointerCapture(e.pointerId); } catch (err) {}
     }
     const dt = ev.timeStamp - lastT;
     if (dt > 0) { speed = (ev.clientX - lastX) / dt; lastX = ev.clientX; lastT = ev.timeStamp; }
-    row.style.transform = `translateX(${Math.min(0, dx)}px)`;
+    li.classList.toggle('to-done', dx < 0);
+    li.classList.toggle('to-delete', dx > 0);
+    li.classList.toggle('armed', Math.abs(dx) > row.offsetWidth * 0.35);
+    row.style.transform = `translateX(${dx}px)`;
   };
   const end = ev => {
     if (ev && ev.pointerId !== e.pointerId) return;
     removeEventListener('pointermove', move);
     removeEventListener('pointerup', end);
     removeEventListener('pointercancel', end);
-    if (!on) return;
+    touching = false;
+    if (!on) { if (stale) setTimeout(render, 60); return; }
     if (ev.timeStamp - lastT > 80) speed = 0; // finger paused, so it's not a flick
-    const go = ev.type === 'pointerup' && (dx < -row.offsetWidth * 0.35 || (dx < -40 && speed < -0.5));
+    const go = ev.type === 'pointerup' && (Math.abs(dx) > row.offsetWidth * 0.35 || (Math.abs(dx) > 40 && speed * Math.sign(dx) > 0.5));
     row.classList.add('settle');
-    row.style.transform = go ? 'translateX(-100%)' : 'translateX(0)';
+    li.classList.toggle('armed', go);
+    row.style.transform = go ? `translateX(${dx < 0 ? -100 : 100}%)` : 'translateX(0)';
+    const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
-      if (go) removeItem(id);
-      else { li.classList.remove('swiping'); row.classList.remove('settle'); row.style.transform = ''; }
-    }, 200);
+      if (!go) {
+        li.classList.remove('to-done', 'to-delete');
+        row.classList.remove('settle');
+        row.style.transform = '';
+        if (stale) render();
+        return;
+      }
+      li.style.overflow = 'hidden';
+      li.animate({ height: [li.offsetHeight + 'px', '0px'] }, { duration: quick ? 0 : 140, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(() => {
+        state.learned[dx < 0 ? 'done' : 'delete'] = true;
+        (dx < 0 ? toggle : removeItem)(id, l);
+      }, quick ? 0 : 140);
+    }, quick ? 0 : 180);
   };
   addEventListener('pointermove', move);
   addEventListener('pointerup', end);
@@ -252,6 +378,7 @@ function startDrag(e, li, grip) {
   e.preventDefault();
   if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
   if (!li.isConnected) return;
+  touching = true;
   const ul = $('active'), box = $('scroll');
   let y = e.clientY, shift = 0, frame;
   const grab = y - li.getBoundingClientRect().top;
@@ -293,6 +420,7 @@ function startDrag(e, li, grip) {
     removeEventListener('pointerup', end);
     removeEventListener('pointercancel', end);
     ul.classList.remove('dragging');
+    touching = false;
     saveOrder();
   };
   addEventListener('pointermove', move);
@@ -304,7 +432,7 @@ function startDrag(e, li, grip) {
 // Puts active items in their on-screen order and leaves done items in their slots.
 function saveOrder() {
   const l = list();
-  const order = [...$('active').children].map(n => l.items.find(i => i.id === n.dataset.id));
+  const order = [...$('active').children].map(n => l.items.find(i => i.id === n.dataset.id)).filter(i => i && !i.doneAt);
   l.items = l.items.map(i => (i.doneAt ? i : order.shift()));
   commit();
 }
@@ -326,18 +454,8 @@ $('tabs').onclick = e => {
   if (!b) return;
   $('title').blur();
   if (b.classList.contains('new')) {
-    const l = newList('New list');
-    state.lists.push(l);
-    state.current = l.id;
-    commit();
-    $('title').focus();
-    $('title').select();
-  } else {
-    state.current = b.dataset.id;
-    commit();
-  }
-  $('scroll').scrollTop = 0;
-  revealTab();
+    createList();
+  } else switchTo(b.dataset.id);
 };
 $('title').oninput = () => {
   list().name = $('title').value.trim() || 'Untitled';
@@ -345,7 +463,7 @@ $('title').oninput = () => {
   renderTabs();
   revealTab();
 };
-$('title').onblur = () => { $('title').value = list().name; };
+$('title').onblur = () => { if (list()) $('title').value = list().name; };
 $('title').onkeydown = e => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('add').focus(); }
 };
@@ -360,6 +478,14 @@ $('clearDone').onclick = () => {
 /* ---------- menu ---------- */
 function menu(open) {
   $('menu').hidden = $('backdrop').hidden = !open;
+  $('swatches').replaceChildren(...COLORS.map(([name, hex], i) => {
+    const b = document.createElement('button');
+    b.dataset.color = i;
+    b.style.background = hex;
+    b.setAttribute('aria-label', name);
+    b.setAttribute('aria-pressed', String(list().color === i));
+    return b;
+  }));
   $('menuBtn').setAttribute('aria-expanded', String(open));
   if (open) $('menu').querySelector('[data-act=uncheck]').disabled = !list().items.some(i => i.doneAt);
 }
@@ -378,14 +504,9 @@ const actions = {
   delete() {
     const l = list(), at = state.lists.indexOf(l);
     state.lists.splice(at, 1);
-    let filler = null;
-    if (!state.lists.length) state.lists.push(filler = newList('Groceries'));
-    state.current = state.lists[Math.min(at, state.lists.length - 1)].id;
-    commit();
+    goHome();
     toast(`Deleted ${l.name}`, () => {
-      if (filler && !filler.items.length) state.lists = state.lists.filter(x => x !== filler);
       state.lists.splice(at, 0, l);
-      state.current = l.id;
     });
   },
   async export() {
@@ -407,6 +528,7 @@ $('menu').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   menu(false);
+  if (b.dataset.color) { list().color = Number(b.dataset.color); return commit(); }
   actions[b.dataset.act]();
 };
 $('file').onchange = async () => {
@@ -418,14 +540,10 @@ $('file').onchange = async () => {
   if (!added || !added.length) return toast("That file isn't a Lists backup.");
   // Import adds to what's here and never overwrites it.
   added.forEach(l => { l.id = uid(); l.items.forEach(i => { i.id = uid(); }); });
-  const back = state.current;
   state.lists.push(...added);
-  state.current = added[0].id;
-  commit();
-  revealTab();
+  if (atHome) commit(); else goHome();
   toast(`Imported ${added.length} ${added.length === 1 ? 'list' : 'lists'}`, () => {
     state.lists = state.lists.filter(l => !added.includes(l));
-    state.current = back;
   });
 };
 
@@ -441,12 +559,15 @@ function fit() {
 }
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
 
-addEventListener('storage', e => { if (e.key === KEY && e.newValue) { state = load(); render(); } });
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) {
+  state = load();
+  if (!atHome && !state.lists.some(l => l.id === state.current)) goHome();
+  else render();
+} });
 
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
 $('hint').hidden = !(iPhone && !navigator.standalone);
 
 render();
-revealTab();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
