@@ -98,7 +98,8 @@ function render() {
   $('empty').classList.toggle('all', all);
   $('empty').lastElementChild.textContent = all ? "That's everything" : 'Add your first item below';
   $('learn').hidden = !total || (state.learned.right && state.learned.left);
-  $('count').textContent = total ? `${done} of ${total} done` : 'Nothing on this list yet';
+  $('count').hidden = $('track').hidden = !total;
+  $('count').textContent = `${done} of ${total} done`;
   $('track').firstElementChild.style.width = (total ? done / total * 100 : 0) + '%';
   const pop = popId && document.querySelector(`li[data-id="${CSS.escape(popId)}"]`);
   if (pop) pop.classList.add('pop');
