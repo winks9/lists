@@ -80,14 +80,13 @@ body { position: fixed; inset: 0; width: 100%; }
 header { flex: none; touch-action: none; color: #fff; padding-top: env(safe-area-inset-top); }
 header :focus-visible { outline-color: #fff; }
 .bar { display: flex; align-items: center; padding: 24px 8px 0 4px; }
-.kb .bar { padding-top: 10px; }
 .bar h1 { flex: 1; min-width: 0; }
 #homeBtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 #homeBtn svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #menuBtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
 .head { -webkit-user-select: none; user-select: none; padding: 0 20px 18px 48px; }
-.kb .head { display: none; }
-.kb header { padding-bottom: 8px; }
+.tight .head { display: none; }
+.tight header { padding-bottom: 8px; }
 #title { display: block; width: 100%; font-size: 32px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; text-overflow: ellipsis; caret-color: #fff; }
 #title:focus { outline: none; }
 #title::selection { background: rgb(255 255 255 / .35); }

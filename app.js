@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.8.3';
+const VERSION = '0.8.4';
 const KEY = 'lists-app-v1';
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -701,6 +701,7 @@ let expecting = 0; // set while a keyboard should be on its way
 
 function setSpace(height, top) {
   document.body.classList.toggle('kb', height !== null);
+  document.body.classList.toggle('tight', height !== null && height < 400); // small phones drop the count to fit items
   $('app').style.height = height === null ? '' : height + 'px';
   $('app').style.top = height === null ? '' : top + 'px';
 }
