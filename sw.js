@@ -1,5 +1,5 @@
 // Keeps one complete, matching copy of the app on the phone, so it opens instantly and without a signal.
-const VERSION = '0.17.0'; // tests/bump.py changes this here and in the three files checked below
+const VERSION = '0.18.0'; // tests/bump.py changes this here and in the three files checked below
 const CACHE = 'lists-app-' + VERSION;
 const FILES = ['./', 'style.css', 'app.js', 'items.js', 'demo.js', 'manifest.webmanifest', 'mascot.svg', 'icon-180.png', 'icon-192.png'];
 const STAMPED = ['./', 'style.css', 'app.js'];

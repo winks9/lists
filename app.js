@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
