@@ -1,4 +1,4 @@
-/* Tote 0.16.0 */
+/* Tote 0.17.0 */
 :root {
   color-scheme: dark;
   --c: #12704a; /* the current list's color, set by app.js; everything below is mixed from it */
@@ -89,16 +89,18 @@ svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 #hello .look { animation-duration: 6s; }
 #firstBtn { display: flex; align-items: center; gap: 8px; height: 60px; margin-top: 30px; padding: 0 32px 0 26px; border-radius: 30px; background: #fff; color: #0b0d0c; font-size: 18px; font-weight: 700; box-shadow: 0 6px 24px rgb(0 0 0 / .45); }
 #firstBtn svg { width: 24px; height: 24px; }
-#starters { display: flex; gap: 10px; margin-top: 26px; }
-#starters button {
+.kinds { display: flex; gap: 10px; margin-top: 26px; }
+.kinds button {
   --lit: color-mix(in srgb, var(--card) 45%, #fff);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; width: 100px; height: 92px; border-radius: 24px; font-size: 15px; font-weight: 600;
   background: radial-gradient(90% 80% at 50% 0, color-mix(in srgb, var(--card) 70%, transparent), transparent), linear-gradient(160deg, #262c29, #171b19);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), inset 0 1px 0 rgb(255 255 255 / .22), 0 14px 28px -14px var(--card); transition: transform .15s;
 }
-#home #starters svg { width: 28px; height: 28px; stroke: var(--lit); stroke-width: 1.9; stroke-linejoin: round; }
-#starters button:active { transform: scale(.94); }
-@media (max-width: 350px) { #starters button { width: 88px; } }
+#app .kinds svg { width: 28px; height: 28px; fill: none; stroke-linecap: round; stroke: var(--lit); stroke-width: 1.9; stroke-linejoin: round; }
+.kinds button:active { transform: scale(.94); }
+#kinds { justify-content: center; margin: 14px 0 0; }
+#kinds [aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff, 0 14px 28px -14px var(--card); }
+@media (max-width: 350px) { .kinds button { width: 88px; } }
 #restore { flex: none; height: 44px; padding: 0 16px; font-size: 14px; color: rgb(255 255 255 / .6); }
 /* On the Home Screen, iOS reports a page height that leaves out the status bar, and cuts off anything past the page.
    So the page itself must be full-screen tall. #app is pinned, and fit() undoes any scrolling this allows. */
@@ -237,6 +239,9 @@ li:last-child .row::after { opacity: 0; }
 #plus svg { width: 42%; height: 42%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .is-empty #plus { bottom: calc(50% - 40px); width: 112px; height: 112px; }
 .is-empty #plus::after { content: "Add your first item"; position: absolute; top: calc(100% + 20px); left: 50%; translate: -50% 0; white-space: nowrap; font-size: 22px; font-weight: 700; }
+/* While naming a new list, the plus makes room for the types */
+.kb .is-empty:has(#kinds:not([hidden])) #plus { bottom: 18px; width: 64px; height: 64px; }
+.kb .is-empty:has(#kinds:not([hidden])) #plus::after { content: none; }
 .adding #plus, #view:not(.adding) footer { display: none; }
 
 /* Add bar */

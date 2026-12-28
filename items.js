@@ -19,5 +19,8 @@ Hand soap,Body wash,Shampoo,Conditioner,Toothpaste,Toothbrush,Dental floss,Mouth
 Laptop charger,Shorts,Sweater,Belt,Hat,Swimsuit,Sandals,Hiking boots,Umbrella,Rain jacket,Gloves,Scarf,Dress,Dress shirt,Watch,Watch charger,Travel adapter,Camera,Book,Kindle,Tablet,
 Shampoo,Conditioner,Body wash,Lotion,Lip balm,Razor,Hairbrush,Makeup,Contact lenses,Glasses,Hand sanitizer,Tissues,First aid kit,Bug spray,Earplugs,Eye mask,Neck pillow,Snacks,Gum,Laundry bag,Travel documents,Boarding pass,Driver's license,Cash,Keys,House keys,
 Tent,Sleeping bag,Sleeping pad,Flashlight,Headlamp,Camp stove,Matches,Cooler,Towel,Beach towel`,
+  todo: `Laundry,Dishes,Take out trash,Vacuum,Pay bills,Clean bathroom,Change sheets,Water plants,Clean kitchen,Mop floors,Pick up package,Return package,Mail package,Pick up prescription,Pick up dry cleaning,Get gas,Wash car,Oil change,
+Book dentist,Book doctor,Book haircut,Book flights,Book hotel,Call mom,Call dad,Call bank,Cancel subscription,Renew passport,Renew insurance,Renew registration,File taxes,Submit expenses,Reply to emails,Back up photos,
+Buy gift,Buy groceries,Plan dinner,Meal prep,Walk the dog,Vet appointment,Mow lawn,Change air filter,Replace light bulb,Declutter closet,Donate clothes,Workout`,
 };
 for (const kind in IDEAS) IDEAS[kind] = IDEAS[kind].split(',').map(s => s.trim());

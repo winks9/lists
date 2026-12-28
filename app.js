@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 const KEY = 'lists-app-v1';
 const DEMO = /[?&]demo\b/.test(location.search); // the homepage's preview: sample lists, never saved
 const $ = id => document.getElementById(id);
@@ -18,12 +18,14 @@ function nextColor() {
 }
 
 // Accepts anything and returns clean lists, or null if it isn't list data.
+const KINDS = ['food', 'trip', 'todo'];
 function cleanLists(raw) {
   if (!raw || !Array.isArray(raw.lists)) return null;
   return raw.lists.filter(l => l && Array.isArray(l.items)).map((l, n) => ({
     id: String(l.id || uid()),
     color: COLORS[l.color] ? l.color : n % COLORS.length,
     name: String(l.name || 'Untitled'),
+    ...(KINDS.includes(l.kind) && { kind: l.kind }),
     items: l.items.filter(i => i && typeof i.text === 'string' && i.text.trim())
       .map(i => ({ id: String(i.id || uid()), text: i.text, doneAt: Number(i.doneAt) || 0 })),
   }));
@@ -149,6 +151,7 @@ function render() {
   $('clearDone').lastElementChild.textContent = `Clear ${done} done`;
   $('empty').hidden = $('again').hidden = !all;
   $('view').classList.toggle('is-empty', !total);
+  showKinds();
   $('learn').hidden = !total || (state.learned.right && state.learned.left);
   $('count').hidden = $('track').hidden = !total;
   $('count').textContent = `${done} of ${total} done`;
@@ -236,6 +239,7 @@ function goHome(dragged = 0) {
   if (document.activeElement) document.activeElement.blur();
   const id = state.current;
   atHome = true;
+  brandNew = null;
   $('home').inert = false;
   commit();
   stayAwake();
@@ -249,8 +253,10 @@ function goHome(dragged = 0) {
     : move($('view'), { transform: ['none', 'translateY(40%) scale(.9)'], opacity: [1, 0] }, 260);
   out.onfinish = () => { if (atHome) $('view').hidden = true; $('view').classList.remove('sliding'); useNewVersion(); };
 }
+let brandNew; // the list just made, which can still change type
 function createList(from) {
   const l = newList('New list', nextColor());
+  brandNew = l.id;
   state.lists.push(l);
   openList(l.id, from);
   makeRoom();
@@ -261,12 +267,30 @@ function createList(from) {
 $('starters').onclick = e => {
   const b = e.target.closest('button');
   if (!b || !atHome) return;
-  const l = newList(b.textContent.trim(), [...$('starters').children].indexOf(b));
+  const l = { ...newList(b.textContent.trim(), [...$('starters').children].indexOf(b)), kind: b.dataset.kind };
   state.lists.push(l);
   openList(l.id, b);
   openAdd();
 };
 [...$('starters').children].forEach((b, i) => b.style.setProperty('--card', COLORS[i][1]));
+
+// The same choices on a new list, until it has an item. Picking one is optional.
+$('kinds').append(...[...$('starters').children].map(b => b.cloneNode(true)));
+const kindNames = [...$('kinds').children].map(b => b.textContent.trim());
+function showKinds() {
+  const l = list(), kind = kindOf(l);
+  $('kinds').hidden = l.items.length > 0 || (!!kind && brandNew !== l.id);
+  for (const b of $('kinds').children) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+}
+$('kinds').onmousedown = e => e.preventDefault(); // keeps the keyboard open
+$('kinds').onclick = e => {
+  const b = e.target.closest('button'), l = list();
+  if (!b) return;
+  l.kind = b.dataset.kind;
+  if (['New list', 'Untitled', ...kindNames].includes(l.name)) l.name = $('title').value = b.textContent.trim(); // a name you typed stays
+  commit();
+  openAdd();
+};
 $('welcome').addEventListener('pointerdown', e => {
   if (e.target.closest('button') && !calm.matches) $('hello').animate({ transform: ['none', 'scale(1.08, .9)', 'translateY(-26px) scale(.95, 1.06)', 'scale(1.05, .95)', 'none'] }, { duration: 480, easing: 'ease-out' });
 });
@@ -520,22 +544,32 @@ function openAdd() {
   $('add').focus({ preventScroll: true });
 }
 // What fits what's typed: your own items first, then common ones. With nothing typed, the ones you add
-// most, and on a list whose name says what it's for, the basics.
+// most, and the basics for that type of list.
 const stem = text => key(text).replace(/e?s$/, '').replace(/e$/, ''); // Banana and Bananas are one thing
+// A list's type is the one picked for it, or else a guess from its name.
+function kindOf(l) {
+  if (l.kind) return l.kind;
+  if (/to.?do|task|chore|errand|work/i.test(l.name)) return 'todo';
+  if (/pack|trip|travel|camp|vacation|holiday|flight|luggage/i.test(l.name)) return 'trip';
+  return /grocer|food|market|costco|trader|whole ?foods|safeway|walmart|target|kitchen|pantry/i.test(l.name) ? 'food' : '';
+}
 function ideas(typing) {
-  const name = list().name;
-  if (/to.?do|task|chore|errand|work/i.test(name)) return [];
-  if (/pack|trip|travel|camp|vacation|holiday|flight|luggage/i.test(name)) return typing ? [...IDEAS.trip, ...IDEAS.food] : IDEAS.trip;
-  if (typing) return [...IDEAS.food, ...IDEAS.trip];
-  return /grocer|food|market|costco|trader|whole ?foods|safeway|walmart|target|kitchen|pantry/i.test(name) ? IDEAS.food : [];
+  const kind = kindOf(list()), of = k => IDEAS[k] || [];
+  if (kind === 'todo' || !typing) return of(kind);
+  return kind === 'trip' ? [...of('trip'), ...of('food')] : [...of('food'), ...of('trip')];
 }
 function suggestions() {
   const q = tidy($('add').value).toLowerCase(), l = list();
   const taken = new Set(l.items.filter(i => !i.doneAt).map(i => stem(i.text)));
   const mine = h => !!(h.in && h.in[l.id]); // this list's own items come first
+  // Before you type, a packing list shouldn't offer your groceries.
+  const kind = kindOf(l), belongs = h => {
+    const used = state.lists.filter(o => h.in && h.in[o.id]);
+    return !kind || mine(h) || (used.length ? used.some(o => kindOf(o) === kind) : kind === 'food');
+  };
   const starts = text => text.toLowerCase().startsWith(q), fits = text => starts(text) || text.toLowerCase().includes(' ' + q);
   const own = state.history
-    .filter(h => q ? fits(h.text) : h.n > 1)
+    .filter(h => q ? fits(h.text) : h.n > 1 && belongs(h))
     .sort((a, b) => starts(b.text) - starts(a.text) || mine(b) - mine(a) || b.n - a.n || b.t - a.t)
     .map(h => h.text);
   const common = ideas(!!q).filter(fits).sort((a, b) => starts(b) - starts(a)); // otherwise stays in order of how common they are
@@ -929,6 +963,7 @@ $('active').addEventListener('keydown', e => {
 /* ---------- lists ---------- */
 $('title').oninput = () => {
   list().name = $('title').value.trim() || 'Untitled';
+  showKinds();
   save();
 };
 $('title').onblur = () => { if (list()) $('title').value = list().name; };

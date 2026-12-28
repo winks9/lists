@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="0.16.0">
+<meta name="version" content="0.17.0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tote</title>
 <script>
@@ -50,10 +50,10 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
           </g>
         </svg>
         <button id="firstBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New list</button>
-        <div id="starters" role="group" aria-label="Start with">
-          <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 10h17l-1.700 8.600a2 2 0 0 1-2 1.600H7.200a2 2 0 0 1-2-1.600zM8 10l3-6M16 10l-3-6M9.500 13.500v3.300M14.500 13.500v3.300"/></svg>Groceries</button>
-          <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 8h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 8V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V8M8 8v12M16 8v12"/></svg>Packing</button>
-          <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 7l1.800 1.800L8.500 5.500M3.500 16l1.800 1.800 3.200-3.300M12.500 7.500h8M12.500 16.500h8"/></svg>To-do</button>
+        <div id="starters" class="kinds" role="group" aria-label="Start with">
+          <button data-kind="food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 10h17l-1.700 8.600a2 2 0 0 1-2 1.600H7.200a2 2 0 0 1-2-1.600zM8 10l3-6M16 10l-3-6M9.500 13.500v3.300M14.500 13.500v3.300"/></svg>Groceries</button>
+          <button data-kind="trip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 8h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 8V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V8M8 8v12M16 8v12"/></svg>Packing</button>
+          <button data-kind="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 7l1.800 1.800L8.500 5.500M3.500 16l1.800 1.800 3.200-3.300M12.500 7.500h8M12.500 16.500h8"/></svg>To-do</button>
         </div>
       </div>
       <button id="restore">Restore from a backup</button>
@@ -80,6 +80,7 @@ if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches &
   </header>
 
   <main id="scroll"><div id="content">
+    <div id="kinds" class="kinds" role="group" aria-label="Type of list" hidden></div>
     <ul id="active" aria-label="Items"></ul>
     <p id="learn" hidden>Swipe right for done, left to delete.</p>
     <div id="empty" hidden>

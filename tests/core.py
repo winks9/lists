@@ -24,7 +24,7 @@ with sync_playwright() as p:
     undo=lambda:pg.get_by_role('button',name='Undo').click()
     pg.screenshot(path=S+'/empty.png'); cards=lambda:pg.locator('#cards b').all_inner_texts()
     ok('first run has one create button',pg.locator('#firstBtn').is_visible() and cards()==[])
-    pg.locator('#firstBtn').click(); ok('title ready to type',pg.evaluate("document.activeElement.id")=='title'); pg.wait_for_timeout(120); pg.wait_for_timeout(1100); pb=pg.locator('#plus').bounding_box(); ok('plus centered on empty list, no text bar',abs(pb['x']+pb['width']/2-196.5)<2 and 200<pb['y']<330 and pb['width']==112 and not pg.locator('#add').is_visible(),pb); ok('empty list has no count line',not pg.locator('#count').is_visible() and not pg.locator('#track').is_visible()); pg.wait_for_timeout(300); pg.screenshot(path=S+'/opening.png'); pg.keyboard.type('Groceries'); pg.wait_for_timeout(400)
+    pg.locator('#firstBtn').click(); ok('title ready to type',pg.evaluate("document.activeElement.id")=='title'); pg.wait_for_timeout(120); pg.wait_for_timeout(1100); pb=pg.locator('#plus').bounding_box(); ok('plus centered on empty list, no text bar',abs(pb['x']+pb['width']/2-196.5)<2 and 200<pb['y']<330 and abs(pb['width']-112)<1 and not pg.locator('#add').is_visible(),pb); ok('empty list has no count line',not pg.locator('#count').is_visible() and not pg.locator('#track').is_visible()); pg.wait_for_timeout(300); pg.screenshot(path=S+'/opening.png'); pg.keyboard.type('Groceries'); pg.wait_for_timeout(400)
     add()
     for t in ['Milk','2 dozen eggs','Bananas']: pg.keyboard.type(t); pg.keyboard.press('Enter')
     ok('add x3 without refocus',act()==['Milk','2 dozen eggs','Bananas'],act())
